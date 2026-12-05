@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Local configuration and credentials
+.env
+.env.*
+secrets/
+*.pem
+*.key
+
+# Local project instructions
+/CAPSTONE_BRIEF.md
+/AGENTS.md
+/DAY_*_TASKS.md
+
+# Runtime artifacts
+/logs/predictions.jsonl
+/chroma_store/
