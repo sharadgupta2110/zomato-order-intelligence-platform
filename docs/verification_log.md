@@ -78,3 +78,33 @@ Reference comparison: all five cleaning rows, split sizes, missing weather, test
 | After step 4 | 11,960 | 11,960 | 1,437 | 1,437 |
 
 The unimputed training and test sets had 193 and 46 missing weather cells. The test split also had 91 missing distances and 184 heavy-rain orders. These counts match the reference figures given in Parts B and E.
+
+## Day 2 Phase 2 complete Part A audit
+
+The run used the existing Python 3.12.10 virtual environment. `pip check` returned `No broken requirements found.`
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe scripts/partA_clean_and_audit.py
+```
+
+Terminal output (exit code 0)
+
+```text
+Training join: 9,568 rows, unmatched restaurant/customer: 0/0. NumPy max absolute differences (percentage points/minutes): 3.55e-15/1.07e-13. All assertions passed.
+Shapiro p (clear/rain): 2.17467e-09/9.23174e-06. Mann-Whitney U p: 3.26992e-65. Kruskal-Wallis H p: 0.558898. Chi-square p: 2.91723e-39. Mean delivery 95% CI: [53.6249, 54.2083] min.
+Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed missing cells: 0/0. All assertions passed.
+```
+
+A second run in a temporary directory started with the source files and the Part A code. The four split files and audit report were generated from scratch. The follow-up checked their hashes against the repository run and compared the tracked data directory against Git HEAD.
+
+```text
+Isolated rebuild: all four split CSVs and the complete audit match byte for byte.
+Git comparison: generator, all eight source datasets and all four split CSVs match HEAD.
+```
+
+An additional check verified the group coverage, contingency table margins, confidence interval calculation, and required report sections.
+
+```text
+PASS: all 15 city/weather groups, five city shares, contingency margins, confidence interval formula, and audit sections.
+```

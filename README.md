@@ -63,7 +63,7 @@ The first line reports 12,400 rows, 12,000 unique order IDs, and 400 exact dupli
 | `help_center.json` | 18 | Fictional policy documents with `doc_id` and `text`. |
 | `golden_set.json` | 16 | Evaluation records with a `question` and the policy's `expected_doc_id`. |
 
-## Reproduce Part A cleaning and splitting
+## Reproduce the Part A data audit
 
 Run from the repository root with the raw datasets present.
 
@@ -73,10 +73,12 @@ $env:PYTHONPATH = "."
 ```
 
 ```text
+Training join: 9,568 rows, unmatched restaurant/customer: 0/0. NumPy max absolute differences (percentage points/minutes): 3.55e-15/1.07e-13. All assertions passed.
+Shapiro p (clear/rain): 2.17467e-09/9.23174e-06. Mann-Whitney U p: 3.26992e-65. Kruskal-Wallis H p: 0.558898. Chi-square p: 2.91723e-39. Mean delivery 95% CI: [53.6249, 54.2083] min.
 Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed missing cells: 0/0. All assertions passed.
 ```
 
-The command writes `data/train.csv` and `data/test.csv` with missing cells preserved, and `data/train_imputed.csv` and `data/test_imputed.csv` with those cells filled using training statistics. The cleaning log and split details are in [the data audit](reports/partA_data_audit.md).
+The command writes `data/train.csv` and `data/test.csv` with missing cells preserved, and `data/train_imputed.csv` and `data/test_imputed.csv` with those cells filled using training statistics. It reads the imputed training CSV for the joins, delivery summaries, exploratory analysis, and hypothesis tests. The results are in [the data audit](reports/partA_data_audit.md).
 
 ## Planned layout
 

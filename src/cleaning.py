@@ -15,6 +15,19 @@ def audit_row(step, df):
     return step, len(df), int(df[MISSING_COLUMNS].isna().sum().sum())
 
 
+def parse_order_timestamps(timestamps):
+    """Parse each raw date format explicitly to preserve the day and month."""
+    day_first = timestamps.str.contains("/", regex=False, na=False)
+    parsed = pd.Series(pd.NaT, index=timestamps.index, dtype="datetime64[us]")
+    parsed.loc[~day_first] = pd.to_datetime(
+        timestamps.loc[~day_first], format="%Y-%m-%d %H:%M"
+    )
+    parsed.loc[day_first] = pd.to_datetime(
+        timestamps.loc[day_first], format="%d/%m/%Y %H:%M"
+    )
+    return parsed
+
+
 def clean_orders(df):
     """Return the cleaned orders and their step-by-step audit rows."""
     audit = [audit_row("Raw orders", df)]
@@ -32,16 +45,7 @@ def clean_orders(df):
     values = values.str.removeprefix("INR").str.replace(",", "", regex=False).str.strip()
     orders["order_value_inr"] = pd.to_numeric(values).astype(float)
 
-    timestamps = orders["order_ts"]
-    day_first = timestamps.str.contains("/", regex=False, na=False)
-    parsed = pd.Series(pd.NaT, index=orders.index, dtype="datetime64[us]")
-    parsed.loc[~day_first] = pd.to_datetime(
-        timestamps.loc[~day_first], format="%Y-%m-%d %H:%M"
-    )
-    parsed.loc[day_first] = pd.to_datetime(
-        timestamps.loc[day_first], format="%d/%m/%Y %H:%M"
-    )
-    orders["order_ts"] = parsed
+    orders["order_ts"] = parse_order_timestamps(orders["order_ts"])
     audit.append(audit_row("3. Parse currency and timestamps", orders))
 
     impossible = orders["items"].eq(0) | orders["distance_km"].lt(0)
