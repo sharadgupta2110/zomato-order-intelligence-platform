@@ -34,3 +34,47 @@ CSV types are inferred by pandas with `keep_default_na=False, na_values=[""]`, s
 All eight file counts and schemas matched the brief. The read-only inspection confirmed 12,000 unique order IDs, 400 exact duplicates, 25 distinct orders with zero items, 15 with negative distance, and 240 with the literal weather marker `NA`. Raw timestamps include 9,916 year-first rows and 2,484 day-first rows. All 120 anomaly IDs are unique and present in the orders.
 
 The rating panel covers 2,996 users and 80 restaurants. The six ticket category counts range from 94 to 109. Every expected policy ID exists, and the maximum policy text and indexed string lengths are 130 and 142 characters respectively. The inspection left the generated files untouched.
+
+## Day 2 Phase 1 cleaning and split verification
+
+The working tree started clean on `main`. Python 3.12.10 in the existing `.venv` ran the checks, and `pip check` returned `No broken requirements found.` An isolated run verified that the generator matched the brief, used seed 2026, and reproduced all eight tracked source datasets without writing to the repository's `data/` directory.
+
+```text
+Generator matches brief and uses seed 2026.
+orders.csv rows: 12400 | unique order_id: 12000 | duplicates: 400
+cancel rate (clean): 0.0653 | restaurants 240 | customers 1800
+interactions: 19694 sparsity: 0.9179 | tickets 600 | docs 18 | golden 16
+Byte-for-byte matches: anomaly_truth.csv, customers.csv, golden_set.json, help_center.json, interactions.csv, orders.csv, restaurants.csv, tickets.csv
+```
+
+Run from the repository root in PowerShell.
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe scripts/partA_clean_and_audit.py
+```
+
+Terminal output (exit code 0)
+
+```text
+Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed missing cells: 0/0. All assertions passed.
+```
+
+The follow-up check reran the entry point and read back the four CSVs. It compared the saved timestamps against the raw date components and recomputed the expected flags and fills from the saved training set. The anomaly IDs were used only for a preservation check.
+
+```text
+Reproduction: four CSVs and audit report match byte for byte.
+Saved CSV checks: disjoint split IDs, all timestamps correct, 120 valid injected baskets preserved.
+Saved CSV checks: every outlier flag and fill matches training-only statistics.
+Reference comparison: all five cleaning rows, split sizes, missing weather, test missing distance and test heavy rain match.
+```
+
+| Checkpoint | Actual rows | Brief rows | Actual missing cells | Brief missing cells |
+| --- | ---: | ---: | ---: | ---: |
+| Raw | 12,400 | 12,400 | 1,245 | 1,245 |
+| After step 1 | 12,000 | 12,000 | 1,200 | 1,200 |
+| After step 2 | 12,000 | 12,000 | 1,440 | 1,440 |
+| After step 3 | 12,000 | 12,000 | 1,440 | 1,440 |
+| After step 4 | 11,960 | 11,960 | 1,437 | 1,437 |
+
+The unimputed training and test sets had 193 and 46 missing weather cells. The test split also had 91 missing distances and 184 heavy-rain orders. These counts match the reference figures given in Parts B and E.

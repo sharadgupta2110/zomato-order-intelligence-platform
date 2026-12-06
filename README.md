@@ -28,16 +28,55 @@ Run from the repository root after setup. The generator writes all eight files i
 
 The first line reports 12,400 rows, 12,000 unique order IDs, and 400 exact duplicate rows. The full run output and schema checks are in [the verification log](docs/verification_log.md).
 
+### Raw orders data dictionary
+
+`orders.csv` contains 12,400 raw rows with deliberate data-quality issues.
+
+| Column | Meaning |
+| --- | --- |
+| `order_id` | Order identifier. |
+| `customer_id` | Customer identifier that joins to `customers.csv`. |
+| `restaurant_id` | Restaurant identifier that joins to `restaurants.csv`. |
+| `order_ts` | Order time in `YYYY-MM-DD HH:MM` or `DD/MM/YYYY HH:MM`. |
+| `city` | Order city. Raw values may have inconsistent case, stray spaces, or the spelling Bangalore. |
+| `items` | Number of items in the basket. |
+| `order_value_inr` | Basket value in Indian rupees. Some values appear as text such as `INR 1,240`. |
+| `distance_km` | Restaurant-to-customer distance in kilometres. |
+| `prep_time_min` | Kitchen preparation time in minutes. |
+| `rider_load` | Number of orders already assigned to the rider. |
+| `weather` | `clear`, `rain`, `heavy_rain`, or the literal missing marker `NA`. |
+| `payment_mode` | Method used to pay for the order. |
+| `promo_used` | Whether a promotion was used (0 or 1). |
+| `delivery_time_min` | Delivery time in minutes, the Part B Stage 1 regression target. |
+| `cancelled` | Whether the order was cancelled (0 or 1), the Part B Stage 2 classification target. |
+| `refund_issued` | Whether a refund was issued (0 or 1), recorded after the order outcome. |
+
+### Other generated files
+
 | File | Rows or records | Fields and meaning |
 | --- | ---: | --- |
-| `orders.csv` | 12,400 | `order_id` identifies an order. `customer_id` and `restaurant_id` join to their respective tables. `order_ts` is order time in `YYYY-MM-DD HH:MM` or `DD/MM/YYYY HH:MM`. `city` can contain inconsistent case, spaces, or the spelling Bangalore. `items` is the basket count. `order_value_inr` is the basket value in Indian rupees, sometimes written as text such as `INR 1,240`. `distance_km` is restaurant-to-customer distance. `prep_time_min` is kitchen preparation time. `rider_load` counts orders already assigned to the rider. `weather` is `clear`, `rain`, `heavy_rain`, or the literal `NA`. `payment_mode` is the payment method. `promo_used` is a 0/1 flag. `delivery_time_min` is the ETA regression target, and `cancelled` is the 0/1 cancellation target. `refund_issued` is a 0/1 flag recorded after the outcome. |
 | `restaurants.csv` | 240 | `restaurant_id`, `cuisine`, `rating`, `avg_prep_min`, and `price_tier` from 1 to 3. |
 | `customers.csv` | 1,800 | `customer_id`, `city`, `monthly_orders`, `avg_order_value_inr`, `promo_share`, and `late_night_share` describe customers drawn from three hidden behavioural segments. |
 | `anomaly_truth.csv` | 120 | `order_id` identifies an injected abnormal basket. Use these IDs only to score anomaly detection. |
 | `interactions.csv` | 19,694 | `user_id`, `restaurant_id`, and `rating` from 1 to 5. The rating panel has its own user IDs, separate from customer IDs. |
-| `tickets.csv` | 600 | `ticket_id`, `text`, and `category` across six support categories. |
+| `tickets.csv` | 600 | `ticket_id`, `text`, and `category` (`delivery_delay`, `refund`, `wrong_item`, `payment_failure`, `food_quality`, `account`). |
 | `help_center.json` | 18 | Fictional policy documents with `doc_id` and `text`. |
 | `golden_set.json` | 16 | Evaluation records with a `question` and the policy's `expected_doc_id`. |
+
+## Reproduce Part A cleaning and splitting
+
+Run from the repository root with the raw datasets present.
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe scripts/partA_clean_and_audit.py
+```
+
+```text
+Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed missing cells: 0/0. All assertions passed.
+```
+
+The command writes `data/train.csv` and `data/test.csv` with missing cells preserved, and `data/train_imputed.csv` and `data/test_imputed.csv` with those cells filled using training statistics. The cleaning log and split details are in [the data audit](reports/partA_data_audit.md).
 
 ## Planned layout
 
