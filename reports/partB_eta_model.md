@@ -9,7 +9,7 @@
 | RMSE | Take the square root of the average squared prediction error. The result is in minutes and gives larger misses more weight. |
 | Mean baseline | Predict the training mean of **53.916607 minutes** for every order. |
 | Baseline test RMSE | **14.749624 minutes**, reported for future comparison. |
-| Success criterion | The final test RMSE must be at least 30% lower, at most **10.324737 minutes**. Final-model performance is pending. |
+| Success criterion | The final test RMSE must be at least 30% lower, at most **10.324737 minutes**. |
 
 ## Features and preprocessing
 
@@ -46,7 +46,7 @@
 | Training version | `6562cc15e32b27fb224cf0a0f5969257d14c6c5bbd044721afbdfeaa6167a411` is the SHA-256 of `data/train.csv`. |
 | Five-fold CV | Shuffle with seed 42, use the same folds on the full Part A training split for each configuration, and select each family’s lowest mean CV RMSE. Report the population standard deviation across fold scores. |
 | Fixed validation split | Split Part A training once with test_size=0.2 and seed 42. Refit each configuration on 7,654 orders and score on 1,914 orders. |
-| How to read the scores | The ETA validation orders also participate in full-training cross-validation. The two measures are complementary checks on the training data. Final generalization will be measured on the separate Part A test set. |
+| How to read the scores | The ETA validation orders also participate in full-training cross-validation. These two measures share data. The held-out Part A test set supplies the final generalization estimate. |
 | Design rank with intercept | **30 of 30 columns**, full rank. Dropping a reference category removes the exact redundancy between a complete set of dummies and the intercept. |
 
 ## Selected by mean cross-validation RMSE
@@ -58,6 +58,8 @@
 | ETA-047 | Ridge | alpha=1.9306977 | 5.996439 | 0.155805 | 6.023011 |
 | ETA-033 | Lasso | alpha=0.013894955, max_iter=20000, tol=1e-06 | 5.991236 | 0.154442 | 6.012470 |
 | ETA-031 | ElasticNet | alpha=0.0026826958, l1_ratio=0.8, max_iter=20000, tol=1e-06 | 5.995308 | 0.155635 | 6.019855 |
+| RF-002 | RandomForest | max_depth=9, min_samples_leaf=5, n_estimators=160, n_jobs=1, oob_score=True, random_state=42 | 6.237049 | 0.138233 | 6.203402 |
+| XGB-009 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=2, min_child_weight=15, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | 6.067553 | 0.164760 | 6.058275 |
 
 ## KNN grid
 
@@ -150,3 +152,120 @@
 | Interpreting units | Numeric coefficients use standard deviations because the inputs are scaled. Each dummy compares its category with the dropped baseline. Coefficients describe the fitted model, and correlated or derived inputs can limit their interpretation. |
 | Exact Lasso zeros | 8 of 29 coefficients. `items`, `hour_sin`, `hour_cos`, `city_Mumbai`, `city_Pune`, `payment_mode_cod`, `payment_mode_wallet`, `distance_band_medium`. |
 | Why Lasso selects features | Lasso adds an absolute-value (L1) penalty whose corner at zero can set a coefficient exactly to zero. Ridge uses a smooth squared (L2) penalty that generally shrinks coefficients without selecting features this way. A zeroed dummy gives its category the same fitted contribution as its baseline. |
+
+## Tree search results
+
+| Search | Protocol |
+| --- | --- |
+| Random forest | Exhaustive grid over 100 or 160 trees, maximum depth 9 or 15, and minimum leaf size 5 or 10. |
+| XGBoost | Seed 42 randomized search of 20 configurations without replacement over tree count, depth, learning rate, minimum child weight, row subsampling, and L2 penalty. |
+| Validation-only early stopping | Start from the XGBoost CV winner's settings, allow up to 800 trees, and stop after 30 rounds without improvement. Best iteration **206** (zero-based, 207 trees). The same validation set guides stopping and measures its diagnostic RMSE, so this row is excluded from final selection. |
+
+| Run | Model | Parameters | Mean CV RMSE | CV RMSE SD | Validation RMSE |
+| --- | --- | --- | --- | --- | --- |
+| RF-001 | RandomForest | max_depth=9, min_samples_leaf=5, n_estimators=100, n_jobs=1, oob_score=True, random_state=42 | 6.241794 | 0.138703 | 6.213043 |
+| RF-002 | RandomForest | max_depth=9, min_samples_leaf=5, n_estimators=160, n_jobs=1, oob_score=True, random_state=42 | 6.237049 | 0.138233 | 6.203402 |
+| RF-003 | RandomForest | max_depth=9, min_samples_leaf=10, n_estimators=100, n_jobs=1, oob_score=True, random_state=42 | 6.257569 | 0.135883 | 6.224534 |
+| RF-004 | RandomForest | max_depth=9, min_samples_leaf=10, n_estimators=160, n_jobs=1, oob_score=True, random_state=42 | 6.253864 | 0.132235 | 6.220317 |
+| RF-005 | RandomForest | max_depth=15, min_samples_leaf=5, n_estimators=100, n_jobs=1, oob_score=True, random_state=42 | 6.300302 | 0.146055 | 6.267516 |
+| RF-006 | RandomForest | max_depth=15, min_samples_leaf=5, n_estimators=160, n_jobs=1, oob_score=True, random_state=42 | 6.291717 | 0.140998 | 6.260482 |
+| RF-007 | RandomForest | max_depth=15, min_samples_leaf=10, n_estimators=100, n_jobs=1, oob_score=True, random_state=42 | 6.274143 | 0.135588 | 6.243434 |
+| RF-008 | RandomForest | max_depth=15, min_samples_leaf=10, n_estimators=160, n_jobs=1, oob_score=True, random_state=42 | 6.271637 | 0.130300 | 6.238936 |
+| XGB-001 | XGBoost | eval_metric=rmse, learning_rate=0.03, max_depth=5, min_child_weight=15, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=0.8, tree_method=hist | 6.107531 | 0.150108 | 6.082803 |
+| XGB-002 | XGBoost | eval_metric=rmse, learning_rate=0.1, max_depth=3, min_child_weight=8, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=0.8, tree_method=hist | 6.090681 | 0.152054 | 6.099936 |
+| XGB-003 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=5, min_child_weight=15, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | 6.143730 | 0.151545 | 6.117305 |
+| XGB-004 | XGBoost | eval_metric=rmse, learning_rate=0.05, max_depth=3, min_child_weight=15, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=5.0, subsample=1.0, tree_method=hist | 6.091526 | 0.163114 | 6.059187 |
+| XGB-005 | XGBoost | eval_metric=rmse, learning_rate=0.03, max_depth=2, min_child_weight=8, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | 6.718635 | 0.217507 | 6.631920 |
+| XGB-006 | XGBoost | eval_metric=rmse, learning_rate=0.05, max_depth=3, min_child_weight=8, n_estimators=250, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | 6.079369 | 0.153202 | 6.037775 |
+| XGB-007 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=4, min_child_weight=15, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | 6.172454 | 0.138234 | 6.163690 |
+| XGB-008 | XGBoost | eval_metric=rmse, learning_rate=0.05, max_depth=3, min_child_weight=8, n_estimators=250, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=0.8, tree_method=hist | 6.071271 | 0.157767 | 6.044250 |
+| XGB-009 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=2, min_child_weight=15, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | 6.067553 | 0.164760 | 6.058275 |
+| XGB-010 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=5, min_child_weight=8, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=1.0, tree_method=hist | 6.295237 | 0.150829 | 6.282282 |
+| XGB-011 | XGBoost | eval_metric=rmse, learning_rate=0.05, max_depth=5, min_child_weight=3, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=5.0, subsample=1.0, tree_method=hist | 6.210874 | 0.128417 | 6.201323 |
+| XGB-012 | XGBoost | eval_metric=rmse, learning_rate=0.1, max_depth=4, min_child_weight=8, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=0.8, tree_method=hist | 6.121564 | 0.154793 | 6.083977 |
+| XGB-013 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=5, min_child_weight=15, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=1.0, tree_method=hist | 6.173062 | 0.144394 | 6.175269 |
+| XGB-014 | XGBoost | eval_metric=rmse, learning_rate=0.08, max_depth=2, min_child_weight=8, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=5.0, subsample=0.8, tree_method=hist | 6.076290 | 0.162063 | 6.074975 |
+| XGB-015 | XGBoost | eval_metric=rmse, learning_rate=0.1, max_depth=2, min_child_weight=8, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=0.8, tree_method=hist | 6.084873 | 0.158783 | 6.083906 |
+| XGB-016 | XGBoost | eval_metric=rmse, learning_rate=0.1, max_depth=3, min_child_weight=15, n_estimators=250, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=1.0, tree_method=hist | 6.117809 | 0.158172 | 6.080711 |
+| XGB-017 | XGBoost | eval_metric=rmse, learning_rate=0.03, max_depth=3, min_child_weight=3, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=1.0, tree_method=hist | 6.084526 | 0.158871 | 6.086675 |
+| XGB-018 | XGBoost | eval_metric=rmse, learning_rate=0.1, max_depth=5, min_child_weight=15, n_estimators=150, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=5.0, subsample=1.0, tree_method=hist | 6.170755 | 0.135640 | 6.138965 |
+| XGB-019 | XGBoost | eval_metric=rmse, learning_rate=0.1, max_depth=3, min_child_weight=3, n_estimators=400, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=5.0, subsample=0.8, tree_method=hist | 6.164877 | 0.151508 | 6.145066 |
+| XGB-020 | XGBoost | eval_metric=rmse, learning_rate=0.03, max_depth=3, min_child_weight=15, n_estimators=250, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=1.0, subsample=0.8, tree_method=hist | 6.076472 | 0.155663 | 6.044002 |
+| XGB-EARLY | XGBoost | early_stopping_rounds=30, eval_metric=rmse, learning_rate=0.08, max_depth=2, min_child_weight=15, n_estimators=800, n_jobs=1, objective=reg:squarederror, random_state=42, reg_lambda=15.0, subsample=1.0, tree_method=hist | — | — | 6.049058 |
+
+## Random forest diagnostics
+
+| Run | Out-of-bag R² | ETA validation R² |
+| --- | --- | --- |
+| RF-002 | 0.816154 | 0.812023 |
+
+| Feature | Impurity importance |
+| --- | --- |
+| distance_km | 0.708144 |
+| avg_prep_min | 0.132591 |
+| distance_in_rain | 0.060642 |
+| peak_hour | 0.026631 |
+| weather_clear | 0.017914 |
+
+| Feature | Mean validation RMSE increase (min) | Permutation SD |
+| --- | --- | --- |
+| distance_km | 9.698658 | 0.139112 |
+| avg_prep_min | 2.714220 | 0.104751 |
+| distance_in_rain | 1.356631 | 0.075923 |
+| peak_hour | 0.735260 | 0.041675 |
+| weather_clear | 0.352918 | 0.019238 |
+
+Out-of-bag predictions use trees that skipped a training order when drawing their bootstrap samples. Impurity scores reward split gains during fitting and can favour variables with many split points, while validation permutation measures how much predictions suffer when a transformed column is shuffled and can assign less importance to predictors that have correlated substitutes.
+
+## Final selection and held-out evaluation
+
+Select the lowest mean CV RMSE configuration within each model family. Among those family winners, select the lowest fixed validation RMSE, breaking ties by mean CV RMSE. Refit that configuration on the full training split before reading the test set.
+
+| Result | Value |
+| --- | --- |
+| Selected model | Lasso. Selected ETA-033 on training-only evidence. Refit on full Part A train. |
+| Parameters | `{"alpha": 0.013894955, "max_iter": 20000, "tol": 1e-06}` |
+| Pre-refit validation RMSE | 6.012470 min |
+| Test RMSE | 6.110596 min |
+| Test MAE | 4.652503 min |
+| Test R² | 0.828352 |
+| RMSE reduction | **58.57%** versus the mean baseline. **Met** the 30% target. |
+| Test residual mean (actual − predicted) | +0.006595 min |
+| Test residual sample SD | 6.111870 min |
+
+The average absolute miss was 4.65 minutes. RMSE gives larger misses extra weight.
+
+### Test errors by city
+
+| Segment | Orders | RMSE (min) | Residual SD (min) |
+| --- | --- | --- | --- |
+| Bengaluru | 518 | 5.864242 | 5.869303 |
+| Delhi | 450 | 5.963712 | 5.968055 |
+| Hyderabad | 426 | 5.890268 | 5.895393 |
+| Mumbai | 525 | 6.101537 | 6.106972 |
+| Pune | 473 | 6.690407 | 6.684066 |
+
+### Test errors by distance
+
+Short covers up to 3 km, medium covers over 3 through 7 km, and long covers over 7 km. Orders with missing distance have a separate row. Spread uses the sample standard deviation.
+
+| Segment | Orders | RMSE (min) | Residual SD (min) |
+| --- | --- | --- | --- |
+| short | 950 | 5.072401 | 5.073340 |
+| medium | 1021 | 5.501759 | 5.493598 |
+| long | 330 | 6.840059 | 6.839850 |
+| distance missing | 91 | 14.269191 | 14.289863 |
+
+Residual spread increased in each band from short to medium to long trips (5.07, 5.49, 6.84 minutes). ETA ranges should reflect the observed spread in each segment.
+
+The least reliable segments by RMSE were Pune by city and distance missing by distance grouping, so the overall error understates uncertainty for those orders. The evaluation uses synthetic orders and cannot establish accuracy on a live delivery network.
+
+## Saved pipeline
+
+| Check | Result |
+| --- | --- |
+| Path | `models/eta_pipeline.joblib` |
+| Size | 3,426 bytes, below 25 MB |
+| SHA-256 | `6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223` |
+| Reload | The first step was FunctionTransformer with build_features and the training restaurant frequencies. Five reloaded test predictions matched the original fit within 1e-9 minutes. |
+| Safe loading | Never load an untrusted joblib file because deserialization can execute arbitrary code. |

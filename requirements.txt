@@ -7,3 +7,4 @@ scikit-learn==1.6.1
 scipy==1.15.3
 threadpoolctl==3.8.0
 tzdata==2026.6
+xgboost==3.0.5

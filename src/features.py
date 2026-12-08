@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 
 ORDER_INPUTS = (
@@ -16,7 +17,14 @@ NUMERIC_FEATURES = [
     "peak_hour", "hour_sin", "hour_cos", "distance_in_rain",
 ]
 CATEGORICAL_FEATURES = ["city", "weather", "payment_mode", "cuisine", "distance_band"]
+DISTANCE_BINS = [-np.inf, 3, 7, np.inf]
+DISTANCE_LABELS = ["short", "medium", "long"]
 RESTAURANTS = Path(__file__).resolve().parents[1] / "data" / "restaurants.csv"
+
+
+def eta_validation_split(train):
+    """Return the common ETA fit and validation partitions."""
+    return train_test_split(train, test_size=0.2, random_state=42)
 
 
 def build_features(df, freq_counts):
@@ -39,7 +47,7 @@ def build_features(df, freq_counts):
     distance = pd.to_numeric(orders["distance_km"])
     orders["distance_in_rain"] = distance * rain
     orders["distance_band"] = pd.cut(
-        distance, bins=[-np.inf, 3, 7, np.inf], labels=["short", "medium", "long"]
+        distance, bins=DISTANCE_BINS, labels=DISTANCE_LABELS
     )
     # Use one missing sentinel for scikit-learn, including requests containing None.
     categories = orders[CATEGORICAL_FEATURES].astype(object)

@@ -8,7 +8,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, Ridge
 from sklearn.metrics import root_mean_squared_error
-from sklearn.model_selection import KFold, cross_val_score, train_test_split
+from sklearn.model_selection import KFold, cross_val_score
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
@@ -26,16 +26,13 @@ LOG_COLUMNS = [
 ]
 
 
-def eta_validation_split(train):
-    """Return the common ETA fit and validation partitions."""
-    return train_test_split(train, test_size=0.2, random_state=42)
-
-
-def eta_pipeline(estimator, freq_counts):
+def eta_pipeline(estimator, freq_counts, *, drop_first=True):
     numeric = Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())])
     categorical = Pipeline([
         ("impute", SimpleImputer(strategy="most_frequent")),
-        ("encode", OneHotEncoder(drop="first", handle_unknown="ignore", sparse_output=False)),
+        ("encode", OneHotEncoder(
+            drop="first" if drop_first else None, handle_unknown="ignore", sparse_output=False
+        )),
     ])
     preprocess = ColumnTransformer([
         ("numeric", numeric, NUMERIC_FEATURES),
@@ -62,10 +59,23 @@ def candidate_specs():
             }
 
 
-def run_eta_experiments(train, freq_counts, data_version):
+def eta_cv():
+    return KFold(n_splits=5, shuffle=True, random_state=SEED)
+
+
+def experiment_record(run_id, model, data_version, params, scores, val_rmse, notes):
+    return {
+        "run_id": run_id, "model": model, "data_version": data_version,
+        "params_json": json.dumps(params, sort_keys=True),
+        "cv_rmse_mean": scores.mean() if scores is not None else None,
+        "cv_rmse_std": scores.std() if scores is not None else None,
+        "val_rmse": val_rmse, "test_rmse": "", "test_mae": "", "test_r2": "", "notes": notes,
+    }
+
+
+def run_eta_experiments(train, fit, validation, freq_counts, data_version):
     """Score every configuration on the same training folds and validation split."""
-    fit, validation = eta_validation_split(train)
-    cv = KFold(n_splits=5, shuffle=True, random_state=SEED)
+    cv = eta_cv()
     x_train, y_train = train.drop(columns=TARGET), train[TARGET]
     x_fit, y_fit = fit.drop(columns=TARGET), fit[TARGET]
     x_val, y_val = validation.drop(columns=TARGET), validation[TARGET]
@@ -77,14 +87,11 @@ def run_eta_experiments(train, freq_counts, data_version):
             error_score="raise",
         )
         validation_model = clone(pipeline).fit(x_fit, y_fit)
-        records.append({
-            "run_id": f"ETA-{number:03d}", "model": model, "data_version": data_version,
-            "params_json": json.dumps(params, sort_keys=True),
-            "cv_rmse_mean": scores.mean(), "cv_rmse_std": scores.std(),
-            "val_rmse": root_mean_squared_error(y_val, validation_model.predict(x_val)),
-            "test_rmse": "", "test_mae": "", "test_r2": "",
-            "notes": "Five-fold CV on Part A train. Validation fit on ETA 80% partition.",
-        })
+        records.append(experiment_record(
+            f"ETA-{number:03d}", model, data_version, params, scores,
+            root_mean_squared_error(y_val, validation_model.predict(x_val)),
+            "Five-fold CV on Part A train. Validation fit on ETA 80% partition.",
+        ))
 
     selected = {
         name: min((row for row in records if row["model"] == name), key=lambda row: row["cv_rmse_mean"])
@@ -93,7 +100,7 @@ def run_eta_experiments(train, freq_counts, data_version):
     linear = eta_pipeline(LinearRegression(), freq_counts).fit(x_train, y_train)
     lasso = eta_pipeline(Lasso(**json.loads(selected["Lasso"]["params_json"])), freq_counts)
     lasso.fit(x_train, y_train)
-    return records, selected, linear, lasso, (len(fit), len(validation))
+    return records, selected, linear, lasso
 
 
 def linear_design(linear, train):

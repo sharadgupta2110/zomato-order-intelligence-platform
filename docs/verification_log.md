@@ -122,3 +122,32 @@ PASS: all 15 city/weather groups, five city shares, contingency margins, confide
 | Follow-up output | Rerun matched both output files byte for byte. Grid, log, common split, fold-local median and request prediction checks passed. |
 | Unseen category probe | The request with an unseen city produced a finite prediction. The encoder warned that the unseen category was encoded as all zeros. |
 | Data integrity | `git diff --exit-code HEAD -- data` exited 0 with empty output. |
+
+## Part B Stage 1 completed ETA workflow
+
+In the existing Python 3.12.10 environment, run from the repository root in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe -W error scripts/partB_eta.py
+```
+
+XGBoost 3.0.5 was added to the existing environment. `pip check` returned `No broken requirements found.` The complete ETA run exited with code 0.
+
+```text
+Linear rank 30/30. Completed 56 linear and KNN configurations.
+Selected ETA-033 Lasso before test evaluation.
+ETA baseline test RMSE 14.749624 min. Final RMSE 6.110596 min, MAE 4.652503 min, R2 0.828352. Reduction 58.57%.
+Forest OOB R2 0.816154, validation R2 0.812023. XGBoost best iteration 206.
+Logged 86 rows. Artifact 3426 bytes. SHA-256 6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223. Five reload predictions matched. All assertions passed.
+```
+
+Follow-up checks inspected the experiment CSV, recomputed the selection from its training metrics, and matched the model signature and digest to the report.
+
+```text
+Verified 56 unchanged Phase 1 rows, 8 forest grid runs, 20 unique XGBoost samples, one early-stop diagnostic, and one FINAL row.
+Verified training SHA-256, shared validation split, selected run linkage, saved feature transformer, and report metrics.
+Isolated Part A rerun matched all four splits and the audit report byte for byte.
+```

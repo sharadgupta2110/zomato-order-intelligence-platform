@@ -80,13 +80,14 @@ Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed 
 
 The command writes `data/train.csv` and `data/test.csv` with missing cells preserved, and `data/train_imputed.csv` and `data/test_imputed.csv` with those cells filled using training statistics. It reads the imputed training CSV for the joins, delivery summaries, exploratory analysis, and hypothesis tests. The results are in [the data audit](reports/partA_data_audit.md).
 
-## Reproduce the ETA baseline and regression experiments
+## Reproduce Part B Stage 1 delivery-time regression
 
 | Item | Command or result |
 | --- | --- |
 | Run from the repository root after Part A | In PowerShell, set `$env:PYTHONPATH = "."` and run `.\.venv\Scripts\python.exe -W error scripts/partB_eta.py`. |
-| First output line | ETA baseline test RMSE 14.749624 min. Linear rank 30/30. Logged 56 candidate runs. All assertions passed. |
-| Outputs | `experiments/experiment_log.csv` and `reports/partB_eta_model.md`. The experiment log records cross-validation and fixed validation RMSEs. Its test metric cells are empty. |
+| Final result | Lasso finished with a test RMSE of 6.110596 minutes, a 58.57% reduction from the 14.749624-minute baseline. The script logged 86 rows and verified five predictions after reloading the pipeline. |
+| Outputs | `experiments/experiment_log.csv`, `reports/partB_eta_model.md`, and `models/eta_pipeline.joblib`. Only the `FINAL` experiment row contains test metrics. |
+| CPU stack | XGBoost 3.0.5 uses CPU histogram trees. The other ETA models use the pinned scikit-learn stack. |
 
 ## Planned layout
 
