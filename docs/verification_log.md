@@ -108,3 +108,17 @@ An additional check verified the group coverage, contingency table margins, conf
 ```text
 PASS: all 15 city/weather groups, five city shares, contingency margins, confidence interval formula, and audit sections.
 ```
+
+## Day 3 Phase 1 ETA baseline and regression experiments
+
+| Item | Execution evidence |
+| --- | --- |
+| Environment | Existing Python 3.12.10 virtual environment. `pip check` returned `No broken requirements found.` |
+| Reproduction | From the repository root, set `$env:PYTHONPATH = "."` and run `.\.venv\Scripts\python.exe -W error scripts/partB_eta.py`. |
+| Terminal output | ETA baseline test RMSE 14.749624 min. Linear rank 30/30. Logged 56 candidate runs. All assertions passed. |
+| Terminal output | ETA fit/validation rows 7654/1914. Training SHA-256 6562cc15e32b27fb224cf0a0f5969257d14c6c5bbd044721afbdfeaa6167a411. |
+| Terminal output | Best mean CV RMSE (min): LinearRegression 5.996508, KNN 7.677038, Ridge 5.996439, Lasso 5.991236, ElasticNet 5.995308. |
+| Feature check output | Feature checks passed for request timestamps, peak boundaries, distance bands, rain and unknown restaurants. |
+| Follow-up output | Rerun matched both output files byte for byte. Grid, log, common split, fold-local median and request prediction checks passed. |
+| Unseen category probe | The request with an unseen city produced a finite prediction. The encoder warned that the unseen category was encoded as all zeros. |
+| Data integrity | `git diff --exit-code HEAD -- data` exited 0 with empty output. |
