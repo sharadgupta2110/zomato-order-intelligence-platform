@@ -89,6 +89,14 @@ The command writes `data/train.csv` and `data/test.csv` with missing cells prese
 | Outputs | `experiments/experiment_log.csv`, `reports/partB_eta_model.md`, and `models/eta_pipeline.joblib`. Only the `FINAL` experiment row contains test metrics. |
 | CPU stack | XGBoost 3.0.5 uses CPU histogram trees. The other ETA models use the pinned scikit-learn stack. |
 
+## Reproduce cancellation-risk classification experiments
+
+| Item | Command or result |
+| --- | --- |
+| Run from the repository root after Part A | In PowerShell, set `$env:PYTHONPATH = "."` and run `.\.venv\Scripts\python.exe -W error scripts/partB_cancel.py` after installing the pinned requirements. |
+| First output line | Selected Weighted XGBoost by mean CV PR-AUC 0.213858. |
+| Outputs | `reports/partB_cancel_risk.md` with measured results and `experiments/cancel_experiment_log.csv` with the five classifier comparisons and nine pruning configurations. |
+
 ## Planned layout
 
 | Path | Purpose |

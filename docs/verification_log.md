@@ -151,3 +151,28 @@ Verified 56 unchanged Phase 1 rows, 8 forest grid runs, 20 unique XGBoost sample
 Verified training SHA-256, shared validation split, selected run linkage, saved feature transformer, and report metrics.
 Isolated Part A rerun matched all four splits and the audit report byte for byte.
 ```
+
+## Day 4 Phase 1 cancellation-risk classification
+
+| Item | Execution evidence |
+| --- | --- |
+| Environment | Python 3.12.10 with imbalanced-learn 0.14.0, scikit-learn 1.6.1 and XGBoost 3.0.5. |
+| Reproduction | Set `$env:PYTHONPATH = "."` from the repository root and run `.\.venv\Scripts\python.exe -W error scripts/partB_cancel.py`. |
+
+Terminal output (exit code 0)
+
+```text
+Selected Weighted XGBoost by mean CV PR-AUC 0.213858.
+Train cancellations 626/9568. Test cancellations 157/2392.
+Dummy accuracy 0.934365. No-skill PR-AUC 0.065635. Leaked ROC-AUC 0.997729.
+Manual precision, recall and F1 assertions passed for both logistic models.
+Root Gini assertion passed: manual 0.122291609574, library 0.122291609574/0.122291609574.
+Tree train/test PR-AUC: unrestricted 1.000000/0.075872, pruned 0.195950/0.191691.
+```
+
+```text
+Rerun reproduced the cancellation CSV byte for byte. Fold coverage, fold-local SMOTE and imputation, candidate selection, and existing ETA reload checks passed.
+No broken requirements found.
+```
+
+`git diff --exit-code` confirmed that the data directory, ETA experiment log, ETA model, ETA entry point, and shared feature code match HEAD.
