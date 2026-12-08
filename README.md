@@ -89,13 +89,15 @@ The command writes `data/train.csv` and `data/test.csv` with missing cells prese
 | Outputs | `experiments/experiment_log.csv`, `reports/partB_eta_model.md`, and `models/eta_pipeline.joblib`. Only the `FINAL` experiment row contains test metrics. |
 | CPU stack | XGBoost 3.0.5 uses CPU histogram trees. The other ETA models use the pinned scikit-learn stack. |
 
-## Reproduce cancellation-risk classification experiments
+## Reproduce Part B Stage 2 cancellation-risk classification
 
 | Item | Command or result |
 | --- | --- |
 | Run from the repository root after Part A | In PowerShell, set `$env:PYTHONPATH = "."` and run `.\.venv\Scripts\python.exe -W error scripts/partB_cancel.py` after installing the pinned requirements. |
-| First output line | Selected Weighted XGBoost by mean CV PR-AUC 0.213858. |
-| Outputs | `reports/partB_cancel_risk.md` with measured results and `experiments/cancel_experiment_log.csv` with the five classifier comparisons and nine pruning configurations. |
+| Measured results | Weighted XGBoost achieved mean CV PR-AUC 0.213858 and held-out PR-AUC 0.253664. The training-selected threshold is 0.62. Modeled test cost was INR 6,208.19 per 1,000 orders versus INR 6,440.22 at 0.50. |
+| Reports and experiments | `reports/partB_cancel_risk.md`, `experiments/cancel_experiment_log.csv`, and the 91-row `experiments/cancel_cost_sweep.csv`. |
+| Model outputs | `models/cancel_pipeline.joblib` and `models/cancel_threshold.json`. Use the JSON threshold to flag scores at or above the cutoff. |
+| Explanation and fitted inputs | SHAP 0.49.1 explains the XGBoost raw log-odds. `fitted_cancel_features` in `src/cancel_evaluation.py` exposes the saved feature and preprocessing steps for reuse. |
 
 ## Planned layout
 

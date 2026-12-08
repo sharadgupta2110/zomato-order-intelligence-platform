@@ -1,0 +1,14 @@
+{
+  "cv_seed": 42,
+  "data_version": "6562cc15e32b27fb224cf0a0f5969257d14c6c5bbd044721afbdfeaa6167a411",
+  "false_negative_cost_inr": 120,
+  "false_positive_cost_inr": 15,
+  "flag_rule": "probability >= threshold",
+  "folds": 5,
+  "model": "Weighted XGBoost",
+  "oof_cost_per_1000_inr": 6056.124581939799,
+  "run_id": "weighted_xgb",
+  "threshold": 0.62,
+  "tie_break": "lowest threshold",
+  "training_orders": 9568
+}

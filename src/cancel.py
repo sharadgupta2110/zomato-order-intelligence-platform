@@ -67,12 +67,8 @@ def candidate_specs(y_train):
 def compare_candidates(train, freq_counts, folds):
     x, y = train.loc[:, ORDER_INPUTS], train[TARGET]
     rows = []
-    for run_id, name, constructor, params, sampler_params in candidate_specs(y):
-        model = cancellation_pipeline(
-            constructor(**params), freq_counts,
-            tree=constructor is not LogisticRegression,
-            sampler=SMOTE(**sampler_params) if sampler_params else None,
-        )
+    for run_id, name, _, params, sampler_params in candidate_specs(y):
+        model = cancellation_candidate(run_id, y, freq_counts)
         assert model.steps[0][1].func is build_features
         result = cross_validate(model, x, y, cv=folds, scoring=SCORING, error_score="raise")
         rows.append({
@@ -82,6 +78,17 @@ def compare_candidates(train, freq_counts, folds):
             "pr_auc_sd": result["test_pr_auc"].std(),
         })
     return pd.DataFrame(rows)
+
+
+def cancellation_candidate(run_id, y_train, freq_counts):
+    """Reconstruct a Phase 1 candidate from its stable experiment ID."""
+    specs = {spec[0]: spec[2:] for spec in candidate_specs(y_train)}
+    constructor, params, sampler_params = specs[run_id]
+    return cancellation_pipeline(
+        constructor(**params), freq_counts,
+        tree=constructor is not LogisticRegression,
+        sampler=SMOTE(**sampler_params) if sampler_params else None,
+    )
 
 
 def build_leaked_features(df, freq_counts):

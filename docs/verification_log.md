@@ -176,3 +176,43 @@ No broken requirements found.
 ```
 
 `git diff --exit-code` confirmed that the data directory, ETA experiment log, ETA model, ETA entry point, and shared feature code match HEAD.
+
+## Day 4 Phase 2 cancellation threshold and SHAP
+
+The existing Python 3.12.10 environment used SHAP 0.49.1 with the versions pinned in `requirements.txt`. From the repository root in PowerShell, use the following commands.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe -W error scripts/partB_cancel.py
+```
+
+Terminal output (exit code 0)
+
+```text
+Selected Weighted XGBoost by mean CV PR-AUC 0.213858.
+Selected threshold 0.62 on 9568 OOF scores across 91 thresholds before test evaluation.
+Train cancellations 626/9568. Test cancellations 157/2392.
+Dummy accuracy 0.934365. No-skill PR-AUC 0.065635. Leaked ROC-AUC 0.997729.
+Manual precision, recall and F1 assertions passed for both logistic models.
+Root Gini assertion passed: manual 0.122291609574, library 0.122291609574/0.122291609574.
+Tree train/test PR-AUC: unrestricted 1.000000/0.075872, pruned 0.195950/0.191691.
+Test PR-AUC 0.253664, ROC-AUC 0.752955. Cost per 1000 orders: default INR 6440.217391, optimized INR 6208.193980.
+SHAP highest order 107570: additivity PASS (absolute raw margin error 1.87441765e-06).
+SHAP median order 111037: additivity PASS (absolute raw margin error 1.36737071e-07).
+SHAP lowest order 107441: additivity PASS (absolute raw margin error 1.39925396e-06).
+cancel_pipeline.joblib: 34755 bytes, SHA-256 2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7.
+cancel_threshold.json: 418 bytes, SHA-256 30b57e2efbb96a5cbb27d3520a42b0b5a8abe8f32fe2bcba21ebb78ec6ebeccf.
+Five reload probabilities, saved-threshold flags and fitted preprocessing checks passed.
+```
+
+```text
+Rerun matched all five cancellation outputs byte for byte. Independent fold coverage, sweep cost, test metrics, and artifact checks passed.
+No broken requirements found.
+Fully pinned environment reproduced all five cancellation outputs byte for byte.
+```
+
+The independent check also compared the data directory, Phase 1 cancellation experiment CSV, ETA experiment CSV, and ETA artifact and modules with Git HEAD. They matched.
+
+The threshold JSON uses LF line endings in generation and Git checkout, so its recorded byte count and hash also match the staged artifact on Windows.
