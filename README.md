@@ -99,6 +99,15 @@ The command writes `data/train.csv` and `data/test.csv` with missing cells prese
 | Model outputs | `models/cancel_pipeline.joblib` and `models/cancel_threshold.json`. Use the JSON threshold to flag scores at or above the cutoff. |
 | Explanation and fitted inputs | SHAP 0.49.1 explains the XGBoost raw log-odds. `fitted_cancel_features` in `src/cancel_evaluation.py` exposes the saved feature and preprocessing steps for reuse. |
 
+## Reproduce Part B Stage 3 neural challenger
+
+| Item | Command or result |
+| --- | --- |
+| Install | Run the setup install command with the updated requirements. The PyTorch CPU wheel is pinned to `2.7.1+cpu`. |
+| Run from the repository root after Stage 2 | In PowerShell, set `$env:PYTHONPATH = "."` and run `.\.venv\Scripts\python.exe -W error scripts/partB_neural.py`. |
+| Measured result | The best epoch was 13. The challenger achieved test PR-AUC 0.204874 and modeled cost INR 6,170.57 per 1,000 orders at its validation-selected threshold of 0.64. |
+| Outputs | `models/cancel_mlp.pt` stores the best weights. `reports/partB_neural_challenger.md` records epoch history, threshold selection, reload verification, and the Stage 2 comparison. |
+
 ## Planned layout
 
 | Path | Purpose |

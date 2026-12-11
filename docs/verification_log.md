@@ -216,3 +216,33 @@ Fully pinned environment reproduced all five cancellation outputs byte for byte.
 The independent check also compared the data directory, Phase 1 cancellation experiment CSV, ETA experiment CSV, and ETA artifact and modules with Git HEAD. They matched.
 
 The threshold JSON uses LF line endings in generation and Git checkout, so its recorded byte count and hash also match the staged artifact on Windows.
+
+## Day 5 neural cancellation challenger
+
+The run used Python 3.12.10 and PyTorch 2.7.1+cpu. `pip check` printed `No broken requirements found.`
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe -W error scripts/partB_neural.py
+```
+
+Terminal output excerpt (exit code 0). The report contains all 21 epoch rows.
+
+```text
+Features 34. Architecture 34 -> 64 (BN, ReLU) -> 32 (BN, ReLU) -> 1 logit.
+Epoch 13: train loss 0.934195, validation loss 1.174121, validation PR-AUC 0.206467, LR 0.0005.
+Epoch 21: train loss 0.892249, validation loss 1.203487, validation PR-AUC 0.197061, LR 0.000125.
+Parameters 4545/4545. Best epoch 13; stopped at epoch 21.
+Reload assertion PASS (max logit error 0). Validation-selected MLP threshold 0.64 from 91 cutoffs.
+Stage 2 Weighted XGBoost: test PR-AUC 0.253664, recall 0.458599, precision 0.188482, cost INR 6208.19 per 1000.
+PyTorch MLP: test PR-AUC 0.204874, recall 0.458599, precision 0.191489, cost INR 6170.57 per 1000.
+Checkpoint 24821 bytes. SHA-256 b86ae9741b70ddda8d815b69723a0959d633b43ab6b4285efc4bb6a05a1bd1ed.
+```
+
+Repeat-run checks verified the checkpoint and confirmed that the input datasets, existing model artifacts, shared feature builder, and experiment logs matched Git HEAD.
+
+```text
+Checkpoint hash repeated: True
+PASS: pinned CPU stack, stratified split, checkpoint load, parameter counts, scheduler, and preserved inputs.
+```
