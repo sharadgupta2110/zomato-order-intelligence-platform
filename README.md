@@ -108,6 +108,14 @@ The command writes `data/train.csv` and `data/test.csv` with missing cells prese
 | Measured result | The best epoch was 13. The challenger achieved test PR-AUC 0.204874 and modeled cost INR 6,170.57 per 1,000 orders at its validation-selected threshold of 0.64. |
 | Outputs | `models/cancel_mlp.pt` stores the best weights. `reports/partB_neural_challenger.md` records epoch history, threshold selection, reload verification, and the Stage 2 comparison. |
 
+## Reproduce Part C customer intelligence
+
+From the repository root in PowerShell, set `$env:PYTHONPATH = "."` and run
+`.\.venv\Scripts\python.exe -W error scripts/partC_customer_intelligence.py`
+after Part A. The script writes `reports/partC_customer_intelligence.md`.
+It selected three customer segments, measured a Z-score basket detection F1
+of 1.000000, and measured item-based rating RMSE of 1.005450.
+
 ## Planned layout
 
 | Path | Purpose |

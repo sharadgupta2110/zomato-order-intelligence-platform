@@ -246,3 +246,24 @@ Repeat-run checks verified the checkpoint and confirmed that the input datasets,
 Checkpoint hash repeated: True
 PASS: pinned CPU stack, stratified split, checkpoint load, parameter counts, scheduler, and preserved inputs.
 ```
+
+## Day 6 customer intelligence
+
+The Part C run used the existing Python 3.12.10 virtual environment.
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe -W error scripts/partC_customer_intelligence.py
+```
+
+Terminal output (exit code 0)
+
+```text
+Segmentation: K=3, WCSS 900.6426, Dunn 0.334182, PCA components at 95%: 3.
+Anomalies: 11,960 orders. Z-score F1 1.000000, IQR F1 0.869565, Isolation Forest (0.01) F1 0.975000.
+Ratings: sparsity 91.783211%, global RMSE 1.175105, item RMSE 1.005450.
+PASS: byte-identical report rerun, K/Dunn and PCA, anomaly sensitivity and word limit, and all reference recommendation IDs.
+```
+
+Git comparison against HEAD confirmed the original data, Part A splits,
+experiment logs, saved models, shared feature code, and preceding reports match.
