@@ -267,3 +267,42 @@ PASS: byte-identical report rerun, K/Dunn and PCA, anomaly sensitivity and word 
 
 Git comparison against HEAD confirmed the original data, Part A splits,
 experiment logs, saved models, shared feature code, and preceding reports match.
+
+## Day 7 support assistant, tasks 1–3
+
+Commit `08bb1da` was the tip of `main` and the working tree was clean before edits.
+The existing Python 3.12.10 environment passed `pip check` after installing the
+pinned Day 7 dependencies. The three public model snapshots were downloaded
+at the revisions specified in the source and kept under the ignored `.cache/`
+directory. The run used all three local CPU models.
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+.\.venv\Scripts\python.exe scripts/partD_build_index.py
+.\.venv\Scripts\python.exe scripts/partD_evaluate.py
+```
+
+Without the local directory overrides, the scripts load the pinned public model
+revisions by name. Git confirmed `chroma_store/` is ignored.
+
+```text
+Index: 18 policies, max lengths 130/142, dimension 384, backend sentence-transformers/all-MiniLM-L6-v2.
+PASS: clean export rebuilt and a new process reopened the persisted cosine index.
+PASS: strict JSON validation, policy-ID tokenization, and recursive chunking.
+```
+
+Evaluation output (exit code 0)
+
+```text
+Retrieval Dense: Hit Rate@3 0.812500, MRR 0.810417.
+Retrieval BM25: Hit Rate@3 0.750000, MRR 0.622396.
+Retrieval Hybrid: Hit Rate@3 0.875000, MRR 0.743229.
+Retrieval Reranked: Hit Rate@3 0.875000, MRR 0.861979.
+Refund-only query: ZPOL-RF-01 0.593001, ZPOL-RF-02 0.504328, ZPOL-RF-03 0.395637.
+Triage zero_shot: accuracy 80.00%, invalid 0.00%.
+Triage few_shot: accuracy 94.00%, invalid 0.00%.
+PASS: both 6-by-6 matrices total 100 and all retrieval metrics match the 16 ranks.
+```

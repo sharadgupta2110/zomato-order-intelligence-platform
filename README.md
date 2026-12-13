@@ -116,6 +116,27 @@ after Part A. The script writes `reports/partC_customer_intelligence.md`.
 It selected three customer segments, measured a Z-score basket detection F1
 of 1.000000, and measured item-based rating RMSE of 1.005450.
 
+## Reproduce Part D ticket triage and retrieval
+
+Install the pinned requirements, then run from the repository root in PowerShell.
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe scripts/partD_build_index.py
+.\.venv\Scripts\python.exe scripts/partD_evaluate.py
+```
+
+The first run needs the public model weights. The scripts use pinned revisions of
+Qwen2.5-0.5B-Instruct, all-MiniLM-L6-v2, and the ms-marco MiniLM cross-encoder on
+CPU. To reuse local snapshots, set `PARTD_TRIAGE_MODEL`, `PARTD_EMBED_MODEL`, and
+`PARTD_RERANK_MODEL` to their directories. The build recreates the policy
+collection in the ignored `chroma_store/` directory, and evaluation writes
+`reports/partD_support_assistant.md`.
+
+On the fixed evaluation samples, triage accuracy was 80% zero-shot and 94%
+few-shot, with zero invalid outputs. Hybrid and reranked retrieval both reached
+87.5% Hit Rate@3. Reranking increased MRR from 0.743229 to 0.861979.
+
 ## Planned layout
 
 | Path | Purpose |
