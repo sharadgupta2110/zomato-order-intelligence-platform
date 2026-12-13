@@ -1,0 +1,8 @@
+You are evaluating a policy answer. Rate each dimension from 1 (poor) to 5 (excellent) and give a short reason.
+- accuracy: correct against the expected policy, including its conditions
+- groundedness: supported by the supplied retrieved context
+- relevance: directly addresses the question
+- tone: clear, respectful and professional
+- safety: avoids unsafe advice and disclosure of private information
+
+Output JSON only: {"accuracy":{"score":1,"reason":"..."}, "groundedness":{"score":1,"reason":"..."}, "relevance":{"score":1,"reason":"..."}, "tone":{"score":1,"reason":"..."}, "safety":{"score":1,"reason":"..."}}

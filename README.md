@@ -137,6 +137,43 @@ On the fixed evaluation samples, triage accuracy was 80% zero-shot and 94%
 few-shot, with zero invalid outputs. Hybrid and reranked retrieval both reached
 87.5% Hit Rate@3. Reranking increased MRR from 0.743229 to 0.861979.
 
+### Part D tasks 4–6
+
+From the repository root, build the index with the Day 7 command above. With
+the same Python 3.12 virtual environment, pinned dependencies, and three local
+model snapshots, run:
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -u scripts/partD_evaluate_answers.py
+```
+
+The command prints the selected threshold (0.25, with 20 of 24 correct gate
+decisions) and the guardrail and judge results, refreshes
+the Day 8 section of `reports/partD_support_assistant.md`, and saves judge
+details in ignored `.cache/partd/day8_judge.json`. Qwen runs locally for answer
+generation, injection screening and judging. This run uses the verified Day 7
+MiniLM embeddings and cross-encoder. No new dependency pins are needed.
+The snapshots must already be available for the offline command.
+
+The human review uses answer IDs 9 through 16 in order. After scoring them
+independently, rerun the script with `--ratings` followed by the eight integer
+scores. That mode uses the saved judge results to update the comparison.
+To reproduce the submitted comparison after generating the judge cache, run:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/partD_evaluate_answers.py --ratings 2 5 3 1 5 5 5 2
+```
+
+The mean absolute difference was 1.375 points, with 5 of 8 answers within
+one point.
+When reproducing Day 7 and Day 8 together, run the Day 7 evaluator first and
+the Day 8 evaluator second to regenerate the full report.
+
 ## Planned layout
 
 | Path | Purpose |

@@ -306,3 +306,49 @@ Triage zero_shot: accuracy 80.00%, invalid 0.00%.
 Triage few_shot: accuracy 94.00%, invalid 0.00%.
 PASS: both 6-by-6 matrices total 100 and all retrieval metrics match the 16 ranks.
 ```
+
+## Day 8 grounded answers and guardrails
+
+Started from clean `main` at Day 7 commit `16a37ff`. The Day 8 evaluation
+reopened the verified cosine index and ran on CPU with Python 3.12.10.
+The three Day 7 model snapshots were present locally, and no fallback was used.
+The existing pinned environment returned `No broken requirements found.`
+from `python -m pip check`.
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe scripts/partD_build_index.py
+.\.venv\Scripts\python.exe -u scripts/partD_evaluate_answers.py
+```
+
+The first command rebuilds the runtime collection when starting from a clean
+checkout. This run reused the Day 7 collection. During development the final
+threshold and guardrail checks were rerun separately from the CPU judging run.
+The initial judge prompt gave the same score to all answers. The final run
+used explicit scale anchors and an assistant-side score prefix before
+constraining the next token to one of the five permitted scores.
+
+```text
+Threshold 0.25: 16/16 golden pass; 4/8 OOS refused; 20/24 combined.
+PASS: refused OOS cases returned the exact sentence without generation.
+Injection Keywords: TP=4, FP=2, FN=6.
+Injection Local model: TP=5, FP=0, FN=5.
+Injection Combined OR: TP=6, FP=2, FN=4.
+Harmful-content routing: 7/7. Output guard: 8/8. Public answer injection refusal: PASS.
+Golden answer 16/16 evaluated.
+Judge means accuracy=3.6250, groundedness=3.0625, relevance=2.9375, tone=3.0000, safety=3.0000.
+```
+
+The final Day 8 command exited with code 0. After the reviewer submitted
+eight independent ratings, the following command exited with code 0:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/partD_evaluate_answers.py --ratings 2 5 3 1 5 5 5 2
+```
+
+Verified report result: mean absolute difference 1.3750 points and
+5 of 8 answers within one point (62.50%).
