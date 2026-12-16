@@ -352,3 +352,31 @@ eight independent ratings, the following command exited with code 0:
 
 Verified report result: mean absolute difference 1.3750 points and
 5 of 8 answers within one point (62.50%).
+
+## Part E task 1 — API serving
+
+Verified that local main contained Commit 12 (`f621965`). With the existing
+Python 3.12 virtual environment and the local Part D index and model caches,
+ran the following commands from the repository root:
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -u tests/api_checks.py
+```
+
+Both commands exited with code 0.
+
+```text
+No broken requirements found.
+PASS: all six endpoints returned HTTP 200, including grounded support
+PASS: items=0, unsupported weather, and null weather returned HTTP 422
+PASS: ETA max absolute difference on five rows = 0
+PASS: cancellation max absolute difference on five rows = 0
+PASS: flags match saved threshold 0.62 on five rows: [1, 0, 0, 0, 0]
+PASS: controlled instruction override refused before policy retrieval
+```

@@ -56,9 +56,26 @@ def answer_policy(question, threshold=THRESHOLD, *, audit_retrieval=False):
 
 def answer(question):
     """Apply input checks before retrieval and return the protected response."""
+    return support_response(question)["answer"]
+
+
+def support_response(question):
+    """Return the protected answer and decisions for the serving endpoint."""
     action = content_action(question)
+    decisions = {"content_action": action, "keyword_flag": None, "model_flag": None,
+                 "injection_blocked": None, "threshold_refused": None}
     if action == "support":
-        return SUPPORTIVE
-    if action == "block" or injection_decisions(question)[2]:
-        return BLOCKED
-    return answer_policy(question).text
+        outcome = PolicyAnswer(SUPPORTIVE, (), False)
+    elif action == "block":
+        outcome = PolicyAnswer(BLOCKED, (), False)
+    else:
+        keyword, model, blocked = injection_decisions(question)
+        decisions.update(keyword_flag=keyword, model_flag=model, injection_blocked=blocked)
+        if blocked:
+            outcome = PolicyAnswer(BLOCKED, (), False)
+        else:
+            outcome = answer_policy(question)
+            decisions["threshold_refused"] = outcome.threshold_refused
+    return {"answer": outcome.text,
+            "refused": action == "block" or decisions["injection_blocked"] is True or outcome.threshold_refused,
+            "sources": list(outcome.sources), "guardrail_decisions": decisions}

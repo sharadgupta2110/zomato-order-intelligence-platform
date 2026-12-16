@@ -174,6 +174,32 @@ one point.
 When reproducing Day 7 and Day 8 together, run the Day 7 evaluator first and
 the Day 8 evaluator second to regenerate the full report.
 
+## Run the API and its checks
+
+From the repository root, use the existing pinned environment. Build the
+Chroma index with the Part D command above if it is absent. With the cached
+Day 7 model snapshots, use this PowerShell setup and startup command:
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Run the checks from the repository root with the same environment variables.
+TestClient starts and shuts down the app in-process:
+
+```powershell
+.\.venv\Scripts\python.exe -u tests/api_checks.py
+```
+
+The checks cover all six endpoints, invalid request bodies, prediction parity
+on five eligible test orders, cancellation flags, and support override refusal.
+Use `GET /info` for the order fields, model feature lists and artifact versions.
+
 ## Planned layout
 
 | Path | Purpose |
