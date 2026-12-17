@@ -44,3 +44,24 @@ selection covers both flag outcomes without changing the model or threshold.
 | Cancellation probability parity | Maximum absolute difference 0 across five orders |
 | Cancellation flags | `[1, 0, 0, 0, 0]` at the saved threshold of 0.62 |
 | Override fixture | Refused before policy retrieval |
+
+## Packaging and release checks
+
+The Python 3.12 slim image installs the pinned requirements, including CPU PyTorch, before copying application code.
+Uvicorn listens on 0.0.0.0 port 8000. PowerShell could not find Docker, so the image remains untested.
+Local Uvicorn returned HTTP 200 and `{"status":"ok"}`. Health checks API startup only.
+With the image's support setting enabled locally, a policy question returned `refused=true` and no sources.
+The default image omits both Chroma storage and the model cache.
+
+Run `python -m mlops.pipeline_gates` from the root with `PYTHONPATH=.`.
+The two fitted preprocessors encode the same inputs differently. ETA drops a reference category for each categorical feature, while cancellation retains every category.
+
+| Gate | Result on saved splits |
+| --- | --- |
+| Data | PASS. All 29 ETA and 34 cancellation columns were finite and varied after preprocessing. Both binary classes occurred, with 626 of 9,568 orders in the minority (6.5426%). |
+| Model | PASS. The training-mean baseline had test RMSE 14.749624 minutes versus 6.110596 for the saved ETA model, a 58.57% reduction. Cancellation average precision was 0.253664 against twice the test positive rate (0.131271). All probabilities were finite. |
+| Output | PASS. All 2,392 labels were binary using probability >= 0.62. Minimum ETA was 23.563938 minutes. |
+
+The configurable 5% minimum can be lowered for naturally rare events because a representative sample may legitimately fall below it.
+The normal command exited 0. Setting only `items` to 1 in a temporary training copy triggered both constant-column checks and exit 1.
+The other gates passed on unchanged test predictions. See the [commands and outputs](../docs/verification_log.md).

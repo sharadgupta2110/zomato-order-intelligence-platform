@@ -200,6 +200,34 @@ The checks cover all six endpoints, invalid request bodies, prediction parity
 on five eligible test orders, cancellation flags, and support override refusal.
 Use `GET /info` for the order fields, model feature lists and artifact versions.
 
+## Package and check a release
+
+Run from the repository root in PowerShell. The gates use the saved models and threshold without fitting.
+
+```powershell
+$env:PYTHONPATH = "."
+$python = ".\.venv\Scripts\python.exe"
+& $python -m mlops.pipeline_gates
+```
+
+The verified run passed all three gates and exited 0. Any failed gate exits 1.
+Use `--train PATH` for a disposable training copy or `--min-minority-share 0.05` to set the minimum fraction.
+A naturally rare event may need a lower minimum because a representative sample can contain fewer than 5% positive cases.
+
+With Docker installed, build and start the CPU image, then check health once Uvicorn is ready.
+
+```powershell
+docker build -t zomato-api .
+docker run --rm -d --name zomato-api -p 127.0.0.1:8000:8000 zomato-api
+(Invoke-WebRequest http://127.0.0.1:8000/health -UseBasicParsing).Content
+docker stop zomato-api
+```
+
+Docker was unavailable here. The local Uvicorn command above served HTTP 200 with `{"status":"ok"}`.
+The image excludes Chroma and cached model weights. With `PARTD_SUPPORT_DISABLED=1`, ordinary policy requests return a refusal with empty sources.
+Only set it to 0 after providing the Part D snapshots and the index built by `scripts/partD_build_index.py`.
+See [verification evidence](docs/verification_log.md) for the fallback and isolated failure commands.
+
 ## Planned layout
 
 | Path | Purpose |

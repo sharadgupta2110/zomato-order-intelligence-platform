@@ -68,6 +68,10 @@ def support_response(question):
         outcome = PolicyAnswer(SUPPORTIVE, (), False)
     elif action == "block":
         outcome = PolicyAnswer(BLOCKED, (), False)
+    elif os.getenv("PARTD_SUPPORT_DISABLED") == "1":
+        # The default image omits the index and local model snapshots.
+        decisions["support_unavailable"] = True
+        return {"answer": REFUSAL, "refused": True, "sources": [], "guardrail_decisions": decisions}
     else:
         keyword, model, blocked = injection_decisions(question)
         decisions.update(keyword_flag=keyword, model_flag=model, injection_blocked=blocked)

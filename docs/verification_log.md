@@ -380,3 +380,120 @@ PASS: cancellation max absolute difference on five rows = 0
 PASS: flags match saved threshold 0.62 on five rows: [1, 0, 0, 0, 0]
 PASS: controlled instruction override refused before policy retrieval
 ```
+
+## Part E tasks 2 and 3
+
+Before editing, `git status --short --branch` showed only `## main...origin/main`.
+`git rev-list --count HEAD` returned 13. Local HEAD, origin/main and `git ls-remote origin refs/heads/main` agreed on `218933c7b062d711083ccfd6144f495bdc066a10`.
+
+An initial API invocation without the local model settings exited 1 on a Hugging Face cache permission error.
+The documented command below exited 0 both before and after development with identical output.
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -u tests/api_checks.py
+```
+
+```text
+PASS: all six endpoints returned HTTP 200, including grounded support
+PASS: items=0, unsupported weather, and null weather returned HTTP 422
+PASS: ETA max absolute difference on five rows = 0
+PASS: cancellation max absolute difference on five rows = 0
+PASS: flags match saved threshold 0.62 on five rows: [1, 0, 0, 0, 0]
+PASS: controlled instruction override refused before policy retrieval
+```
+
+### Packaging
+
+`docker build -t zomato-api .` exited 1 in PowerShell.
+
+```text
+docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.
+```
+
+No image was built, so the README container run command could not run.
+The permitted local fallback ran in a separate PowerShell process and exited 0.
+
+```powershell
+$server = Start-Process .\.venv\Scripts\python.exe -ArgumentList '-m uvicorn app.main:app --host 127.0.0.1 --port 8000' -WindowStyle Hidden -PassThru
+try {
+    for ($i=0; $i -lt 60; $i++) {
+        Start-Sleep -Seconds 1
+        if ($server.HasExited) { throw "Server exited" }
+        try { $response = Invoke-WebRequest http://127.0.0.1:8000/health -UseBasicParsing -ErrorAction Stop } catch { continue }
+        if ($response.StatusCode -ne 200 -or $response.Content -ne '{"status":"ok"}') { throw "Unexpected health response" }
+        Write-Output "HTTP $($response.StatusCode) $($response.Content)"
+        exit 0
+    }
+    throw "Health timeout"
+} finally { if (!$server.HasExited) { Stop-Process -Id $server.Id } }
+```
+
+```text
+HTTP 200 {"status":"ok"}
+```
+
+The image excludes the index and cached weights. Tested its refusal setting locally (exit 0).
+
+```powershell
+$env:PARTD_SUPPORT_DISABLED = "1"
+.\.venv\Scripts\python.exe -c "from app.support_answer import support_response, REFUSAL; r=support_response('How do I cancel an order?'); assert r['refused'] and r['answer']==REFUSAL and not r['sources']; print(r)"
+Remove-Item Env:PARTD_SUPPORT_DISABLED
+```
+
+```text
+{'answer': "I don't have information about that. Please contact support.", 'refused': True, 'sources': [], 'guardrail_decisions': {'content_action': 'allow', 'keyword_flag': None, 'model_flag': None, 'injection_blocked': None, 'threshold_refused': None, 'support_unavailable': True}}
+```
+
+### Gate checks and dependencies
+
+The temporary copy exists only inside the Python context manager. The wrapper asserts the reason and propagates the gate exit status.
+
+```powershell
+$env:PYTHONPATH = "."
+$python = ".\.venv\Scripts\python.exe"
+& $python -m mlops.pipeline_gates
+"exit=$LASTEXITCODE"
+@'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess, sys
+import pandas as pd
+
+with TemporaryDirectory() as tmp:
+    copy = Path(tmp) / "constant.csv"
+    pd.read_csv("data/train.csv").assign(items=1).to_csv(copy, index=False)
+    result = subprocess.run([sys.executable, "-m", "mlops.pipeline_gates", "--train", str(copy)],
+                            capture_output=True, text=True)
+    print(result.stdout, end="")
+    assert result.returncode == 1 and "constant features: items" in result.stdout
+    sys.exit(result.returncode)
+'@ | & $python -
+"exit=$LASTEXITCODE"
+& $python -m pip check
+"exit=$LASTEXITCODE"
+```
+
+```text
+PASS data: 29 ETA and 34 cancel features finite and varying, binary minority=6.5426% (minimum=5.00%)
+PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities
+PASS output: 2392 binary labels at threshold=0.62, minimum ETA=23.563938
+exit=0
+FAIL data: ETA constant features: items, cancel constant features: items
+PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities
+PASS output: 2392 binary labels at threshold=0.62, minimum ETA=23.563938
+exit=1
+No broken requirements found.
+exit=0
+```
+
+Compared SHA-256 results before and after for all 18 non-placeholder files in data and models. All matched.
+`git diff --exit-code HEAD -- data models` exited 0 with no output.
+
+```powershell
+$files=Get-ChildItem data,models -File | Where-Object Name -ne '.gitkeep'; ($files | Get-FileHash).Hash
+```
