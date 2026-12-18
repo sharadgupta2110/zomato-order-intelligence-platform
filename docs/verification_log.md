@@ -497,3 +497,169 @@ Compared SHA-256 results before and after for all 18 non-placeholder files in da
 ```powershell
 $files=Get-ChildItem data,models -File | Where-Object Name -ne '.gitkeep'; ($files | Get-FileHash).Hash
 ```
+
+## Part E tasks 4 and 5
+
+Before development, local HEAD, origin/main and live GitHub main matched Commit 14
+(`cc1f480e7996c7c73ce8f57b3b4ae8a98ffc399a`). The tree was clean.
+The Task 1 offline API checks and release gates exited 0 before implementation and again after the simulation.
+
+### Monitoring and drift verification
+
+Two preliminary checks stopped before simulation. The distance assertion now verifies the missing mask separately and checks +4 only on observed distances.
+The weather counts check now receives the weather column. No data files were edited.
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe -u scripts/partE_verify.py
+```
+
+Exit 0. Each of the 200 new lines matched its response and contained exactly six allowlisted fields.
+The first 20 records below contain no raw inputs, personal data, request identifiers or credentials.
+
+```text
+Heavy rain: 184 -> 598 of 2392, missing weather: 46 -> 41
+Original
+| Input | Bins | KS | KS p-value | PSI | Classification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| items | 6 | 0.008048 | 0.99962 | 0.000744 | No drift |
+| order_value_inr | 10 | 0.013273 | 0.88611 | 0.001676 | No drift |
+| distance_km | 10 | 0.014177 | 0.84707 | 0.003085 | No drift |
+| prep_time_min (not a model feature) | 10 | 0.014361 | 0.83238 | 0.002971 | No drift |
+| rider_load (not a model feature) | 5 | 0.004769 | 1 | 0.000899 | No drift |
+| promo_used | 1 | 0.008048 | 0.99962 | 0.000000 | No drift |
+| weather | 4 | N/A | N/A | 0.000682 | No drift |
+Shifted
+| Input | Bins | KS | KS p-value | PSI | Classification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| items | 6 | 0.008048 | 0.99962 | 0.000744 | No drift |
+| order_value_inr | 10 | 0.013273 | 0.88611 | 0.001676 | No drift |
+| distance_km | 10 | 0.617845 | 3.4091e-321 | 4.894525 | Significant drift |
+| prep_time_min (not a model feature) | 10 | 0.014361 | 0.83238 | 0.002971 | No drift |
+| rider_load (not a model feature) | 5 | 0.004769 | 1 | 0.000899 | No drift |
+| promo_used | 1 | 0.008048 | 0.99962 | 0.000000 | No drift |
+| weather | 4 | N/A | N/A | 0.232559 | Significant drift |
+Requests=200 (80 ETA, 120 cancel), successes=200, errors=0
+Last 100 cancellation flags=10, gauge=10.00%
+Latency ms: P50=21.5183, P95=32.4448, P99=34.0245
+PASS: drift, metrics and log checks. First 20 records:
+{"timestamp": "2026-12-18T03:12:22.272075+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.33694135665893554, "latency_ms": 24.10249999957159}
+{"timestamp": "2026-12-18T03:12:22.294101+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 1, "confidence": 0.23894852876663208, "latency_ms": 18.628899997565895}
+{"timestamp": "2026-12-18T03:12:22.316847+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 1, "confidence": 0.1794665503501892, "latency_ms": 21.061099992948584}
+{"timestamp": "2026-12-18T03:12:22.335932+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 62.71488506895993, "confidence": 0.7667131506201191, "latency_ms": 17.54300000902731}
+{"timestamp": "2026-12-18T03:12:22.351453+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 52.41989668567288, "confidence": 0.6775842967150985, "latency_ms": 13.850000003003515}
+{"timestamp": "2026-12-18T03:12:22.372509+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.42844365060329437, "latency_ms": 19.445599988102913}
+{"timestamp": "2026-12-18T03:12:22.399522+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.4538165134191513, "latency_ms": 25.58349999890197}
+{"timestamp": "2026-12-18T03:12:22.419626+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.39465277910232544, "latency_ms": 17.841199995018542}
+{"timestamp": "2026-12-18T03:12:22.449639+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 44.71021173212718, "confidence": 0.5707385876170689, "latency_ms": 28.74520000477787}
+{"timestamp": "2026-12-18T03:12:22.480410+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 59.691126231513955, "confidence": 0.530106121375638, "latency_ms": 27.499499992700294}
+{"timestamp": "2026-12-18T03:12:22.496367+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.17443990230560302, "latency_ms": 14.459499987424351}
+{"timestamp": "2026-12-18T03:12:22.532273+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.19091334462165832, "latency_ms": 32.426200006739236}
+{"timestamp": "2026-12-18T03:12:22.572085+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.31434913992881774, "latency_ms": 37.67900000093505}
+{"timestamp": "2026-12-18T03:12:22.606077+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 49.46963770007326, "confidence": 0.6176430904955145, "latency_ms": 30.3311999887228}
+{"timestamp": "2026-12-18T03:12:22.636923+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 59.206724207057405, "confidence": 0.6322628663152374, "latency_ms": 28.74560000782367}
+{"timestamp": "2026-12-18T03:12:22.665462+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.16052647948265075, "latency_ms": 26.677900008508004}
+{"timestamp": "2026-12-18T03:12:22.681476+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.054731304645538326, "latency_ms": 14.501400000881404}
+{"timestamp": "2026-12-18T03:12:22.697465+00:00", "model_version": "2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7", "endpoint": "/predict/cancel-risk", "prediction": 0, "confidence": 0.27000107884407043, "latency_ms": 14.418999999179505}
+{"timestamp": "2026-12-18T03:12:22.727572+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 46.01811457252116, "confidence": 0.6273614942901309, "latency_ms": 28.4825999988243}
+{"timestamp": "2026-12-18T03:12:22.745654+00:00", "model_version": "6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223", "endpoint": "/predict/eta", "prediction": 38.290105698995745, "confidence": 0.6351141874757696, "latency_ms": 16.342300004907884}
+```
+
+| Requests | P50 ms | P95 ms | P99 ms |
+| ---: | ---: | ---: | ---: |
+| 200 | 21.5183 | 32.4448 | 34.0245 |
+
+P99 exposes delays near the slowest one percent of requests that the average can conceal.
+These timings cover local request handling through response creation. See the [Part E report](../reports/partE_serving_and_responsible_ai.md) for score definitions, PSI interpretation and limitations.
+
+### Regression checks
+
+```powershell
+$env:PYTHONPATH = "."
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+.\.venv\Scripts\python.exe -u tests/api_checks.py
+if ($LASTEXITCODE) {exit 1}
+.\.venv\Scripts\python.exe -m mlops.pipeline_gates
+.\.venv\Scripts\python.exe -m pip check
+```
+
+All three commands exited 0.
+
+```text
+PASS: all six endpoints returned HTTP 200, including grounded support
+PASS: items=0, unsupported weather, and null weather returned HTTP 422
+PASS: ETA max absolute difference on five rows = 0
+PASS: cancellation max absolute difference on five rows = 0
+PASS: flags match saved threshold 0.62 on five rows: [1, 0, 0, 0, 0]
+PASS: controlled instruction override refused before policy retrieval
+PASS data: 29 ETA and 34 cancel features finite and varying, binary minority=6.5426% (minimum=5.00%)
+PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities
+PASS output: 2392 binary labels at threshold=0.62, minimum ETA=23.563938
+No broken requirements found.
+```
+
+The final API suite wrote 16 records separately from the 200-request simulation. The following check ran immediately after the suite and tested concurrent writes in a temporary directory.
+
+```powershell
+@'
+from concurrent.futures import ThreadPoolExecutor
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import json
+from mlops.monitoring import Monitor, LOG
+rows = [json.loads(line) for line in LOG.read_text().splitlines()[-16:]]
+assert len(rows) == 16 and sum(r["prediction"] is None for r in rows) == 6
+assert all(r["confidence"] is None for r in rows if r["prediction"] is None)
+with TemporaryDirectory() as tmp:
+    m = Monitor(Path(tmp) / "metrics.jsonl")
+    def record(i):
+        m.record("/predict/cancel-risk", "fixture", int(i >= 20), 0.2, 1.0)
+    for i in range(120):
+        record(i)
+    assert m.snapshot()["flag_rate"] == 1
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(record, range(300)))
+    assert m.snapshot()["predictions"] == len(m.path.read_text().splitlines()) == 420
+print("PASS: 10 successful predictions, 6 validation errors, rolling eviction and concurrent writes")
+'@ | .\.venv\Scripts\python.exe -
+```
+
+```text
+PASS: 10 successful predictions, 6 validation errors, rolling eviction and concurrent writes
+```
+
+Exit 0. The following SHA-256 snapshot matched before and after. Git reported no changes in data or models.
+
+```powershell
+Get-ChildItem data,models -File | Where-Object Name -ne '.gitkeep' | Get-FileHash | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }
+git diff --exit-code HEAD -- data models
+git check-ignore -v logs/predictions.jsonl
+git ls-files logs/predictions.jsonl
+```
+
+```text
+A1CA7BFD08783E0D6D5315439CCBC3FE6E05A3FD90A3D6C5674603DE608AEC7F anomaly_truth.csv
+0AD46AB8B1CBEC815445540CAD537EDF873F3505E3A3808765F895A40FE04A14 customers.csv
+D094A7E1DBB3FDFBB6A1E34ADCB398271EA606F8FFB35316DDFC9845792058F2 generate_data.py
+2CC5461AF15C35622EB7BF8EDADEAE7658C24EC7D0651B5DF3215722F91B1ABF golden_set.json
+4D0E205F128F4D9B093E6BDC525F15AF2670EFB34ABD5D6C48C0E9A05BBE43FB help_center.json
+3E45181BDF6658CE1875AECA1510A40F089D3E685A3CDA672254139BE42C1631 interactions.csv
+877E809C4BE9ABEB64E382BD5A097EF6D54139DC36AF6ADBCE35717374800E29 oos_questions.json
+D9C59F22271D2DEFC056EB2F7EE5F2D3E1853B3F3FAC1F4307FCE6A81D882FBC orders.csv
+0432B576C294CD89CAA7018BC4F3784F820FD14F60FE67DC12F1A5459F7B36BD restaurants.csv
+7EFA4FBA692C32F4277C14718C4EB686A9BB0EBAA07D390E413F9F4F007CDAED test.csv
+D629E990B3C404A4B693F5E22DBAEF05D026DA1119B25966FCF7B9BD2E234ADC test_imputed.csv
+11F7B91679EEE4B7E5743A83D68DAD34A5D821A89E4F4FD7742BBB11409EBAC4 tickets.csv
+6562CC15E32B27FB224CF0A0F5969257D14C6C5BBD044721AFBDFEAA6167A411 train.csv
+4C45191B9080DEB7C1FD3A2FA2414E60695024636D067137DE62E9F62CC6856F train_imputed.csv
+B86AE9741B70DDDA8D815B69723A0959D633B43AB6B4285EFC4BB6A05A1BD1ED cancel_mlp.pt
+2F5D5B7A530E2D63F29515ABEAEF8C3D5B95E1D7BA10A3FC1C0DC3BB1260E4D7 cancel_pipeline.joblib
+30B57E2EFBB96A5CBB27D3520A42B0B5A8ABE8F32FE2BCBA21EBB78EC6EBECCF cancel_threshold.json
+6DC8570F2AB16B4D077327918978D4FFDBE99D0FDA31CE59515EB0F8341B3223 eta_pipeline.joblib
+.gitignore:28:/logs/predictions.jsonl	logs/predictions.jsonl
+```
+
+The diff and tracked-file lookup both produced no output. The runtime log remains ignored.

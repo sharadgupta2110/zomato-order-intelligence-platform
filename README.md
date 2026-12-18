@@ -228,6 +228,26 @@ The image excludes Chroma and cached model weights. With `PARTD_SUPPORT_DISABLED
 Only set it to 0 after providing the Part D snapshots and the index built by `scripts/partD_build_index.py`.
 See [verification evidence](docs/verification_log.md) for the fallback and isolated failure commands.
 
+## Verify service monitoring and drift
+
+Run from the root with the saved pipelines available and no other process writing to the same log.
+
+```powershell
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe -u scripts/partE_verify.py
+```
+
+The script compares both test distributions, sends 200 seeded POST requests through TestClient,
+checks the metrics against just the appended records and prints the first 20 of those records.
+The recorded run had 200 successes, zero errors and a 10% rolling cancellation flag rate.
+P50, P95 and P99 were 21.5183, 32.4448 and 34.0245 ms on this machine. Timing varies by run.
+Only shifted distance and weather exceeded 0.2 PSI.
+
+The API appends to ignored `logs/predictions.jsonl`. Use `app.state.monitor.snapshot()` inside the running process
+to read the counters, rolling flag rate and latency samples. The confidence fields are model-specific proxies.
+See the [Part E report](reports/partE_serving_and_responsible_ai.md) for definitions and both comparisons,
+and the [verification log](docs/verification_log.md) for the actual records.
+
 ## Planned layout
 
 | Path | Purpose |

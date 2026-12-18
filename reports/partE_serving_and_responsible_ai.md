@@ -65,3 +65,71 @@ The two fitted preprocessors encode the same inputs differently. ETA drops a ref
 The configurable 5% minimum can be lowered for naturally rare events because a representative sample may legitimately fall below it.
 The normal command exited 0. Setting only `items` to 1 in a temporary training copy triggered both constant-column checks and exit 1.
 The other gates passed on unchanged test predictions. See the [commands and outputs](../docs/verification_log.md).
+
+## Service monitoring
+
+Each POST to the two prediction routes appends one UTC record with a model file hash, endpoint,
+prediction, confidence score and elapsed milliseconds. Invalid requests and inference errors increment the
+error counter and use null for prediction and confidence. Successful predictions increment a separate counter.
+No input fields, headers, identifiers or exception messages enter the log.
+
+- ETA records minutes. The confidence score is 1 / (1 + RMS z-score) for items, distance and order value, using the fitted training scaler. Inputs near training means score higher, but this ignores other features and cannot estimate prediction error.
+- Cancellation records the binary flag. Confidence is the absolute distance between the model score and the saved 0.62 threshold. A large margin indicates a decision farther from the cutoff. Neither score estimates a calibrated probability of correctness.
+
+A lock protects appends, counters, the latest 100 successful cancellation flags and the latest 10,000 latency samples.
+The gauge is undefined before the first cancellation prediction. Metrics reset on startup and are local to one worker.
+The file persists across runs and needs writable storage. The timer includes validation and inference through response creation, excluding log writes and network transfer.
+
+### Measured latency
+
+The seed-42 TestClient run used complete order inputs sampled without replacement, with three cancellation calls and two ETA calls per group of five.
+The final 100 cancellation predictions included 10 flags.
+
+| Requests | ETA | Cancellation | Successes | Errors | Flag rate | P50 ms | P95 ms | P99 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 200 | 80 | 120 | 200 | 0 | 10% | 21.5183 | 32.4448 | 34.0245 |
+
+P99 matters more than the average for timeout planning because the average can hide delays experienced by the slowest one percent of requests.
+These sequential local measurements do not establish production performance under concurrent traffic.
+
+## Input drift
+
+We compared 9,568 training rows with 2,392 test rows. For each numeric field we ignored missing values, ran a two-sided two-sample KS test and used training deciles for PSI.
+We removed duplicate boundaries and extended the outer bins to infinity in both directions. Internal edges belong to the bin on their right.
+For each bin we replaced zero shares with 0.0001 and summed (actual minus reference share) times the natural log of their ratio.
+Weather uses clear, rain, heavy_rain and missing, including 193 missing training values and 46 missing test values.
+PSI below 0.1 means no drift, 0.1 to 0.2 inclusive means monitor and above 0.2 means significant drift.
+
+### Training versus original test
+
+| Input | Bins | KS | KS p-value | PSI | Classification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| items | 6 | 0.008048 | 0.99962 | 0.000744 | No drift |
+| order_value_inr | 10 | 0.013273 | 0.88611 | 0.001676 | No drift |
+| distance_km | 10 | 0.014177 | 0.84707 | 0.003085 | No drift |
+| prep_time_min (not a model feature) | 10 | 0.014361 | 0.83238 | 0.002971 | No drift |
+| rider_load (not a model feature) | 5 | 0.004769 | 1 | 0.000899 | No drift |
+| promo_used | 1 | 0.008048 | 0.99962 | 0.000000 | No drift |
+| weather | 4 | N/A | N/A | 0.000682 | No drift |
+
+All PSI values were below 0.1. The single promo bin always yields zero PSI, so it cannot detect changes in promotion frequency. The KS statistic still compares the underlying values, although ties limit interpretation of its p-value.
+
+### Training versus shifted test
+
+| Input | Bins | KS | KS p-value | PSI | Classification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| items | 6 | 0.008048 | 0.99962 | 0.000744 | No drift |
+| order_value_inr | 10 | 0.013273 | 0.88611 | 0.001676 | No drift |
+| distance_km | 10 | 0.617845 | 3.4091e-321 | 4.894525 | Significant drift |
+| prep_time_min (not a model feature) | 10 | 0.014361 | 0.83238 | 0.002971 | No drift |
+| rider_load (not a model feature) | 5 | 0.004769 | 1 | 0.000899 | No drift |
+| promo_used | 1 | 0.008048 | 0.99962 | 0.000000 | No drift |
+| weather | 4 | N/A | N/A | 0.232559 | Significant drift |
+
+We added 4 km to every observed distance in memory. With seed 42 we relabelled 414 non-heavy-rain rows including five missing weather values, raising heavy rain from 184 to 598 rows (25%).
+Both changed features crossed 0.2 and the other inputs retained their original scores. This simulation shows input changes alone and provides no evidence of accuracy loss.
+
+### Retraining policy
+
+Investigate PSI above 0.2 for data errors and monitor persistent changes against ETA RMSE and cancellation average precision once labels arrive.
+Retrain only if validated drift coincides with sustained performance degradation, then require the replacement to pass release gates on fresh held-out data before deployment.

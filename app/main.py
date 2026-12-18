@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from hashlib import file_digest
 import json
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, Request
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, StringConstrai
 from sklearn.preprocessing import FunctionTransformer
 
 from app.support_answer import support_response
+from mlops.monitoring import Monitor, eta_confidence
 from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, ORDER_INPUTS, build_features
 
 MODELS = Path(__file__).resolve().parents[1] / "models"
@@ -59,10 +61,29 @@ async def lifespan(app):
     if not 0 <= app.state.cancel_threshold <= 1:
         raise ValueError("Saved cancellation threshold must be between zero and one")
     app.state.cancel_name = config["model"]
+    app.state.monitor = Monitor()
     yield
 
 
 app = FastAPI(title="Zomato Order Intelligence", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def monitor_predictions(request: Request, call_next):
+    path = request.url.path
+    if request.method != "POST" or path not in ("/predict/eta", "/predict/cancel-risk"):
+        return await call_next(request)
+    state = request.app.state
+    version = state.eta_version if path == "/predict/eta" else state.cancel_version
+    prediction = confidence = None
+    start = perf_counter()
+    try:
+        response = await call_next(request)
+        if response.status_code == 200:
+            prediction, confidence = request.state.measurement
+        return response
+    finally:
+        state.monitor.record(path, version, prediction, confidence, (perf_counter() - start) * 1000)
 
 
 @app.get("/")
@@ -90,6 +111,7 @@ def info(request: Request):
 def predict_eta(order: OrderInput, request: Request):
     state = request.app.state
     minutes = state.eta.predict(pd.DataFrame([order.model_dump()]))[0]
+    request.state.measurement = float(minutes), eta_confidence(order, state.eta)
     return {"eta_minutes": float(minutes), "model_version": state.eta_version}
 
 
@@ -97,7 +119,9 @@ def predict_eta(order: OrderInput, request: Request):
 def predict_cancel_risk(order: OrderInput, request: Request):
     state = request.app.state
     probability = float(state.cancel.predict_proba(pd.DataFrame([order.model_dump()]))[0, 1])
-    return {"cancel_probability": probability, "flag": int(probability >= state.cancel_threshold),
+    flag = int(probability >= state.cancel_threshold)
+    request.state.measurement = flag, abs(probability - state.cancel_threshold)
+    return {"cancel_probability": probability, "flag": flag,
             "threshold": state.cancel_threshold, "model_version": state.cancel_version}
 
 
