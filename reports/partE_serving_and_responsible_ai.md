@@ -133,3 +133,101 @@ Both changed features crossed 0.2 and the other inputs retained their original s
 
 Investigate PSI above 0.2 for data errors and monitor persistent changes against ETA RMSE and cancellation average precision once labels arrive.
 Retrain only if validated drift coincides with sustained performance degradation, then require the replacement to pass release gates on fresh held-out data before deployment.
+
+## City fairness at the saved threshold
+
+The saved weighted XGBoost pipeline flagged scores at or above 0.62 on the original 2,392 test orders.
+Selection is flags divided by orders. TPR and FPR divide true and false flags by actual positives and negatives respectively. Precision divides true positives by flags.
+A zero denominator yields an undefined rate and any dependent comparison stays undefined.
+
+| City | Orders | Actual positives | Flags | Selection | TPR | FPR | Precision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bengaluru | 518 | 33 | 81 | 15.64% | 27.27% | 14.85% | 11.11% |
+| Mumbai | 525 | 29 | 102 | 19.43% | 62.07% | 16.94% | 17.65% |
+| Delhi | 450 | 25 | 61 | 13.56% | 52.00% | 11.29% | 21.31% |
+| Hyderabad | 426 | 29 | 62 | 14.55% | 48.28% | 12.09% | 22.58% |
+| Pune | 473 | 41 | 76 | 16.07% | 43.90% | 13.43% | 23.68% |
+
+Using unrounded rates, the demographic parity difference (maximum minus minimum selection) was **0.058730**.
+The equal-opportunity difference (maximum minus minimum TPR) was **0.347962**.
+Delhi's selection rate divided by Mumbai's was **0.697712**, below the 0.80 review trigger.
+Mumbai had both the highest selection and the highest false-positive rate. Bengaluru caught only 9 of 33 cancellations despite flagging 81 orders.
+With 25 to 41 positives per city, one extra correct detection changes TPR by about 2.4 to 4 percentage points.
+These synthetic cities cannot establish discrimination or fairness in a real population, and city averages can conceal differences within cities.
+
+Before rollout, collect representative labelled cases in each city and compare recall and unnecessary contacts on a new validation period.
+Test a common threshold with reweighted training examples if gaps persist. Improving recall in underserved groups could increase false alarms and support workload.
+Keep the existing threshold frozen for this report.
+
+## Human oversight proposal
+
+The five-fold training out-of-fold sweep charges INR 120 per false negative and INR 15 per false positive.
+Choose the lowest threshold attaining minimum cost (0.62). For a narrower call queue, choose the highest tested threshold whose binary cost stays within **1%** of that minimum (0.66).
+The 1% tolerance is a proposed capacity compromise, not an estimated intervention cost. At 0.66 alone the binary cost would be INR 6,112.56 versus INR 6,056.12 per 1,000 at 0.62.
+Both boundaries come from training. The test split supplies only the workload estimates below.
+
+| Risk score | Action | Test orders | Orders per 1,000 | Training OOF error contribution in INR per 1,000 |
+| --- | --- | ---: | ---: | ---: |
+| Low, below 0.62 | No action | 2,010 | 840.3010 | 4,239.1304 from 338 missed cases |
+| Medium, 0.62 to below 0.66 | Proactive confirmation message | 81 | 33.8629 | 432.6923 from 276 false flags |
+| High, 0.66 and above | Human support call | 301 | 125.8361 | 1,384.3018 from 883 false flags |
+| Total | | 2,392 | 1,000.0000 | 6,056.1246 before rounding |
+
+Each training contribution uses 9,568 as the denominator. Both contact bands count as positive under the fixed classifier.
+The measured test classification cost in Part B was INR 6,208.19 per 1,000.
+Message prices, call time and cancellations prevented are unknown, so these figures cannot establish net savings.
+An agent should verify the issue and obtain customer confirmation. A flag must never automatically cancel an order.
+
+## Privacy inventory
+
+The generator creates fictional records. Direct identifiers here include operational lookup keys for accounts, merchants and transactions because a real operator could resolve them.
+These synthetic keys do not establish the identity of any real person. Quasi-identifiers can help link records in combination.
+Non-identifying fields carry little identifying information on their own, but joined rows still require protection.
+
+| File | Field | Classification | Reason |
+| --- | --- | --- | --- |
+| orders.csv | order_id | Direct identifier | Unique order lookup links directly to a transaction record. |
+| orders.csv | customer_id | Direct identifier | Stable account key resolves the customer in the source system. |
+| orders.csv | restaurant_id | Direct identifier | Identifies a specific merchant in the directory. |
+| orders.csv | order_ts | Quasi-identifier | Minute-level timing can match a receipt. |
+| orders.csv | city | Quasi-identifier | Geography narrows possible customers. |
+| orders.csv | items | Quasi-identifier | Unusual basket sizes distinguish orders. |
+| orders.csv | order_value_inr | Quasi-identifier | Exact totals can match a payment record. |
+| orders.csv | distance_km | Quasi-identifier | Distance from a known restaurant narrows locations. |
+| orders.csv | prep_time_min | Quasi-identifier | Kitchen timings can link to dispatch records. |
+| orders.csv | rider_load | Quasi-identifier | A shift and concurrent load can narrow riders. |
+| orders.csv | weather | Non-identifying | Broad weather classes are shared by many orders. |
+| orders.csv | payment_mode | Quasi-identifier | Payment type helps link a receipt to an order. |
+| orders.csv | promo_used | Non-identifying | A binary promotion indicator is common across orders. |
+| orders.csv | delivery_time_min | Quasi-identifier | Precise durations can match courier histories. |
+| orders.csv | cancelled | Non-identifying | Binary outcome alone has no unique lookup. |
+| orders.csv | refund_issued | Non-identifying | Binary outcome is sensitive when linked but widely shared. |
+| restaurants.csv | restaurant_id | Direct identifier | Directory key identifies the business. |
+| restaurants.csv | cuisine | Non-identifying | Broad food category shared by businesses. |
+| restaurants.csv | rating | Quasi-identifier | Published scores can narrow a merchant search. |
+| restaurants.csv | avg_prep_min | Quasi-identifier | Distinct preparation averages help match merchant profiles. |
+| restaurants.csv | price_tier | Non-identifying | Three broad levels carry little identifying detail. |
+| customers.csv | customer_id | Direct identifier | Persistent customer lookup across orders. |
+| customers.csv | city | Quasi-identifier | Location narrows the candidate population. |
+| customers.csv | monthly_orders | Quasi-identifier | Recurring activity can match account histories. |
+| customers.csv | avg_order_value_inr | Quasi-identifier | Precise spending averages distinguish accounts. |
+| customers.csv | promo_share | Quasi-identifier | Promotion habits can match another activity profile. |
+| customers.csv | late_night_share | Quasi-identifier | Timing patterns distinguish activity profiles. |
+| anomaly_truth.csv | order_id | Direct identifier | Lookup reveals the specific flagged transaction. |
+| interactions.csv | user_id | Direct identifier | Persistent panel participant key in a separate namespace. |
+| interactions.csv | restaurant_id | Direct identifier | Direct merchant lookup across ratings. |
+| interactions.csv | rating | Quasi-identifier | Preferences across merchants can reveal a panel participant. |
+| tickets.csv | ticket_id | Direct identifier | Case lookup can expose a support history. |
+| tickets.csv | text | Quasi-identifier | Generated phrases give incident clues. Live text could contain direct identifiers and requires redaction. |
+| tickets.csv | category | Non-identifying | Six shared issue classes convey no unique lookup. |
+| help_center.json | doc_id | Non-identifying | Public fictional policy reference identifies no person or transaction. |
+| help_center.json | text | Non-identifying | Generic policy content contains no customer details. |
+| golden_set.json | question | Non-identifying | Authored test prompts describe hypothetical cases without personal details. |
+| golden_set.json | expected_doc_id | Non-identifying | Points only to a policy document. |
+
+Pseudonymisation replaces identifiers with tokens while retaining separately controlled information that permits relinking.
+Anonymisation removes or generalises information until people cannot reasonably be singled out or reidentified, even using other available data.
+
+Omit identifiers entirely from prediction logs because aggregate performance monitoring needs no customer tracking and stable tokens still allow linkage.
+Keep only UTC time, artifact digest, route, output, confidence proxy and latency. Restrict access and limit retention because timestamps can still be correlated with other systems.
+The verification script compares the inventory with every generated header and JSON key, then checks all local prediction events against the six-field schema, routes, model hashes and value types.

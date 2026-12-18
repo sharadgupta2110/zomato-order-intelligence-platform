@@ -1,6 +1,15 @@
 # Zomato Order Intelligence Platform
 
-This capstone uses synthetic food-delivery data. The planned system will estimate delivery time, flag orders at risk of cancellation, segment customers, detect unusual baskets, recommend restaurants, and answer support questions from a fictional policy corpus. A FastAPI service will expose the predictions and support answers.
+This CPU capstone estimates delivery time, flags possible cancellations and answers support questions for a fictional delivery service. It also analyses customer segments, unusual baskets and restaurant recommendations.
+
+## Architecture and execution order
+
+1. Generate eight synthetic sources, clean orders and retain a fixed training/test split. Part A also exports imputed copies for the audit.
+2. Part B fits preprocessing within folds on the split with missing values preserved. The ETA and cancellation pipelines embed the training restaurant counts. The neural network remains a challenger.
+3. Part C uses cleaned baskets, customer profiles and an independent rating panel. Part D indexes policy text in Chroma, combines dense and BM25 retrieval, reranks candidates and checks requests and answers.
+4. FastAPI loads the two pipelines and saved threshold once. Part E checks offline parity, gates, service metrics, input drift and human review requirements.
+
+Run the sections below in order in a disposable checkout. Regeneration overwrites local outputs. Keep the PowerShell session in the repository root and use a separate terminal for any persistent server. The full execution transcript and timings are in [verification](docs/verification_log.md).
 
 The required packages run on a CPU and are pinned to the versions installed during setup. The raw datasets are generated locally with seed 2026.
 
@@ -10,6 +19,7 @@ From the repository root in Windows PowerShell, run:
 
 ```powershell
 py -3.12 -m venv .venv
+$env:PYTHONPATH = "."
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
 .\.venv\Scripts\python.exe --version
 .\.venv\Scripts\python.exe -m pip check
@@ -69,7 +79,7 @@ Run from the repository root with the raw datasets present.
 
 ```powershell
 $env:PYTHONPATH = "."
-.\.venv\Scripts\python.exe scripts/partA_clean_and_audit.py
+.\.venv\Scripts\python.exe -W error scripts/partA_clean_and_audit.py
 ```
 
 ```text
@@ -118,7 +128,18 @@ of 1.000000, and measured item-based rating RMSE of 1.005450.
 
 ## Reproduce Part D ticket triage and retrieval
 
-Install the pinned requirements, then run from the repository root in PowerShell.
+Use the pinned requirements. With network access the libraries can fetch the pinned revisions on first use.
+For a fully offline run, set the four variables below **before** index creation, pointing to complete local snapshots.
+Keep them set for subsequent Part D and E commands. If using automatic downloads, omit all four assignments throughout.
+
+```powershell
+$env:PARTD_TRIAGE_MODEL = ".cache/partd/triage"
+$env:PARTD_EMBED_MODEL = ".cache/partd/embed"
+$env:PARTD_RERANK_MODEL = ".cache/partd/rerank"
+$env:HF_HUB_OFFLINE = "1"
+```
+
+The verified run used Qwen/Qwen2.5-0.5B-Instruct, sentence-transformers/all-MiniLM-L6-v2 and cross-encoder/ms-marco-MiniLM-L6-v2. The revision hashes are in `app/triage.py` and `app/policy_retrieval.py`.
 
 ```powershell
 $env:PYTHONPATH = "."
@@ -126,10 +147,7 @@ $env:PYTHONPATH = "."
 .\.venv\Scripts\python.exe scripts/partD_evaluate.py
 ```
 
-The first run needs the public model weights. The scripts use pinned revisions of
-Qwen2.5-0.5B-Instruct, all-MiniLM-L6-v2, and the ms-marco MiniLM cross-encoder on
-CPU. To reuse local snapshots, set `PARTD_TRIAGE_MODEL`, `PARTD_EMBED_MODEL`, and
-`PARTD_RERANK_MODEL` to their directories. The build recreates the policy
+The build recreated 18 policy documents with 384-dimensional embeddings. It replaces the policy
 collection in the ignored `chroma_store/` directory, and evaluation writes
 `reports/partD_support_assistant.md`.
 
@@ -200,6 +218,17 @@ The checks cover all six endpoints, invalid request bodies, prediction parity
 on five eligible test orders, cancellation flags, and support override refusal.
 Use `GET /info` for the order fields, model feature lists and artifact versions.
 
+| Endpoint | Response |
+| --- | --- |
+| GET / | Welcome message |
+| GET /health | Startup health status |
+| GET /info | Input schema, model names and SHA-256 versions |
+| POST /predict/eta | Estimated minutes and version |
+| POST /predict/cancel-risk | Cancellation score, saved cutoff, binary flag and version |
+| POST /support/ask | Answer, refusal status, source policies and guard decisions |
+
+Use the local FastAPI `/docs` form for validated request examples. Stop Uvicorn before running the simulation.
+
 ## Package and check a release
 
 Run from the repository root in PowerShell. The gates use the saved models and threshold without fitting.
@@ -213,6 +242,26 @@ $python = ".\.venv\Scripts\python.exe"
 The verified run passed all three gates and exited 0. Any failed gate exits 1.
 Use `--train PATH` for a disposable training copy or `--min-minority-share 0.05` to set the minimum fraction.
 A naturally rare event may need a lower minimum because a representative sample can contain fewer than 5% positive cases.
+
+Exercise the failure path with a temporary copy. Expect exit 1 and `constant features: items` in both input checks. The original training file stays unchanged.
+
+```powershell
+@'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import pandas as pd, subprocess, sys
+
+with TemporaryDirectory() as temp:
+    path = Path(temp) / "constant.csv"
+    pd.read_csv("data/train.csv").assign(items=1).to_csv(path, index=False)
+    result = subprocess.run([sys.executable, "-m", "mlops.pipeline_gates", "--train", str(path)],
+                            capture_output=True, text=True)
+    print(result.stdout, end="")
+    assert result.returncode == 1 and "constant features: items" in result.stdout
+    sys.exit(result.returncode)
+'@ | & $python -
+$LASTEXITCODE
+```
 
 With Docker installed, build and start the CPU image, then check health once Uvicorn is ready.
 
@@ -248,7 +297,50 @@ to read the counters, rolling flag rate and latency samples. The confidence fiel
 See the [Part E report](reports/partE_serving_and_responsible_ai.md) for definitions and both comparisons,
 and the [verification log](docs/verification_log.md) for the actual records.
 
-## Planned layout
+## Responsible AI and final checks
+
+Run after monitoring so the ignored runtime log exists. The script reads the original training sweep and saved models, checks the privacy inventory and validates each existing prediction line against the currently installed model versions. Archive old-version logs separately before evaluating a new release.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/partE_responsible_ai.py
+```
+
+The observed selection ratio was 0.697712, below the 0.80 review threshold. The training-derived 0.62 and 0.66 boundaries give 840.3010 / 33.8629 / 125.8361 orders per 1,000 for no action, confirmation and human review. A flag never authorises automatic cancellation.
+See [Part E](reports/partE_serving_and_responsible_ai.md) for the 38-field inventory and limitations, [ETA](docs/model_card_eta.md) and [cancellation](docs/model_card_cancel_risk.md) for model cards, and [decisions](docs/decisions.md) for risks and mitigations.
+
+### Saved artifacts
+
+| File in models/ | Bytes | Purpose |
+| --- | ---: | --- |
+| eta_pipeline.joblib | 3,426 | Lasso ETA-033 with 29 transformed columns |
+| cancel_pipeline.joblib | 34,755 | Weighted XGBoost with 34 transformed columns |
+| cancel_threshold.json | 418 | Flag rule, training hash, costs and cutoff |
+| cancel_mlp.pt | 24,821 | CPU challenger weights at epoch 13 |
+
+Use only trusted model files. Synthetic results do not establish real-world fairness, production latency or financial savings. The local generator also judges its own answers and may miss unsafe requests. The Docker image remains unverified on this host.
+
+## Recorded command results
+
+These lines come from the isolated checkout in the [final verification run](docs/verification_log.md). The earlier monitoring example has different timings because it was a separate run. Counts in the privacy check include 16 API test records plus the 200-request simulation.
+
+| Script or module | One output line |
+| --- | --- |
+| `data/generate_data.py` | orders.csv rows: 12400 \| unique order_id: 12000 \| duplicates: 400 |
+| `partA_clean_and_audit.py` | Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed missing cells: 0/0. All assertions passed. |
+| `partB_eta.py` | ETA baseline test RMSE 14.749624 min. Final RMSE 6.110596 min, MAE 4.652503 min, R2 0.828352. Reduction 58.57%. |
+| `partB_cancel.py` | Test PR-AUC 0.253664, ROC-AUC 0.752955. Cost per 1000 orders: default INR 6440.217391, optimized INR 6208.193980. |
+| `partB_neural.py` | PyTorch MLP: test PR-AUC 0.204874, recall 0.458599, precision 0.191489, cost INR 6170.57 per 1000. |
+| `partC_customer_intelligence.py` | Ratings: sparsity 91.783211%, global RMSE 1.175105, item RMSE 1.005450. |
+| `partD_build_index.py` | Index: 18 policies, max lengths 130/142, dimension 384, backend sentence-transformers/all-MiniLM-L6-v2. |
+| `partD_evaluate.py` | Triage few_shot: accuracy 94.00%, invalid 0.00%. |
+| `partD_evaluate_answers.py` | Threshold 0.25: 16/16 golden pass; 4/8 OOS refused; 20/24 combined. |
+| `partD_evaluate_answers.py --ratings` | Judge means accuracy=3.6250, groundedness=3.0625, relevance=2.9375, tone=3.0000, safety=3.0000. |
+| `tests/api_checks.py` | PASS: all six endpoints returned HTTP 200, including grounded support |
+| `mlops.pipeline_gates` | PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities |
+| `partE_verify.py` | Latency ms: P50=12.5140, P95=13.8584, P99=18.1926 |
+| `partE_responsible_ai.py` | Privacy PASS: 38 fields across 8 files, 216 allowlisted prediction records |
+
+## Repository layout
 
 | Path | Purpose |
 | --- | --- |

@@ -663,3 +663,300 @@ B86AE9741B70DDDA8D815B69723A0959D633B43AB6B4285EFC4BB6A05A1BD1ED cancel_mlp.pt
 ```
 
 The diff and tracked-file lookup both produced no output. The runtime log remains ignored.
+
+## Final reproducibility audit, 18 December 2026
+
+### Baseline and isolation
+
+Before editing, `git status --short --branch` showed only `## main...origin/main`. Local HEAD, origin/main and live GitHub main matched `620c8d5e832995beb8065a4440b0073a13e68d46`.
+The original workspace ran the following preflight with the offline settings from Task 1. All exited 0.
+
+```powershell
+.\.venv\Scripts\python.exe -u tests/api_checks.py
+.\.venv\Scripts\python.exe -u mlops/pipeline_gates.py
+.\.venv\Scripts\python.exe -u scripts/partE_verify.py
+```
+
+
+```text
+PASS: all six endpoints returned HTTP 200, including grounded support
+PASS: items=0, unsupported weather, and null weather returned HTTP 422
+PASS: ETA max absolute difference on five rows = 0
+PASS: cancellation max absolute difference on five rows = 0
+PASS: flags match saved threshold 0.62 on five rows: [1, 0, 0, 0, 0]
+PASS: controlled instruction override refused before policy retrieval
+PASS data: 29 ETA and 34 cancel features finite and varying, binary minority=6.5426% (minimum=5.00%)
+PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities
+PASS output: 2392 binary labels at threshold=0.62, minimum ETA=23.563938
+Requests=200 (80 ETA, 120 cancel), successes=200, errors=0
+Last 100 cancellation flags=10, gauge=10.00%
+Latency ms: P50=11.5195, P95=12.9516, P99=17.1331
+```
+
+The drift assertions passed. SHA-256 snapshots before and after development matched all 18 entries in the Task 5 manifest above.
+The workspace check `.\.venv\Scripts\python.exe scripts/partE_responsible_ai.py` exited 0, including the existing logs.
+
+```text
+OOF cutoffs 0.62, 0.66, binary costs 6056.1246, 6112.5627 INR/1000
+     city  orders  positives  flagged  selection      TPR      FPR  precision     RMSE      MAE
+Bengaluru     518         33       81   0.156371 0.272727 0.148454   0.111111 5.864242 4.639639
+   Mumbai     525         29      102   0.194286 0.620690 0.169355   0.176471 6.101537 4.692995
+    Delhi     450         25       61   0.135556 0.520000 0.112941   0.213115 5.963712 4.553732
+Hyderabad     426         29       62   0.145540 0.482759 0.120907   0.225806 5.890268 4.255590
+     Pune     473         41       76   0.160677 0.439024 0.134259   0.236842 6.690407 5.073087
+DP gap=0.058730, opportunity gap=0.347962, selection ratio=0.697712 (FLAG)
+Low: test n=2010, per 1000=840.3010, OOF cost contribution=4239.1304 INR/1000
+Medium: test n=81, per 1000=33.8629, OOF cost contribution=432.6923 INR/1000
+High: test n=301, per 1000=125.8361, OOF cost contribution=1384.3018 INR/1000
+Privacy PASS: 38 fields across 8 files, 464 allowlisted prediction records
+```
+
+A separate zero-denominator check used two rows with no flags, only one positive and three absent cities. Undefined precision, missing group rates and dependent gaps printed as undefined.
+
+### Isolated reproduction
+
+Created a clean local clone without hard links. Its initial main was clean at Commit 15.
+The run reused the existing Python 3.12 environment and three local model snapshots. No dependency installation was attempted.
+Part A through D ran from the committed sources. The pending script, Part E report, cards, decisions and README were copied into the clone before Part E. Documentation was refreshed after collecting output.
+The model files were regenerated only in this clone. No existing derived outputs were used in place of running their producers.
+
+```powershell
+git clone --no-hardlinks --local . .cache/repro16
+git -C .cache/repro16 status --short --branch
+git -C .cache/repro16 rev-parse HEAD
+$root=(Get-Location).Path
+$env:PYTHONPATH='.'
+$env:PARTD_TRIAGE_MODEL="$root\.cache\partd\triage"
+$env:PARTD_EMBED_MODEL="$root\.cache\partd\embed"
+$env:PARTD_RERANK_MODEL="$root\.cache\partd\rerank"
+$env:HF_HUB_OFFLINE='1'
+$env:PYTHONIOENCODING='utf-8'
+Set-Location .cache/repro16
+```
+
+In the transcript, `python` denotes the original environment's `$root\.venv\Scripts\python.exe`.
+The subprocess runner timed each invocation with Python's monotonic clock. The sum of displayed command durations including the health retry was 1,095.24 seconds, excluding setup and time between commands.
+The temporary constant-column command is the README failure fixture. Its expected exit is 1.
+The ratings command reused the eight existing human scores only after checking the eight questions and answers. Both judge JSON files also had the same SHA-256 digest.
+
+```text
+>>> python --version
+Python 3.12.10
+exit 0 seconds 0.02
+>>> python -m pip check
+No broken requirements found.
+exit 0 seconds 0.76
+>>> python data/generate_data.py
+orders.csv rows: 12400 | unique order_id: 12000 | duplicates: 400
+cancel rate (clean): 0.0653 | restaurants 240 | customers 1800
+interactions: 19694 sparsity: 0.9179 | tickets 600 | docs 18 | golden 16
+exit 0 seconds 1.05
+>>> python -W error scripts/partA_clean_and_audit.py
+Training join: 9,568 rows, unmatched restaurant/customer: 0/0. NumPy max absolute differences (percentage points/minutes): 3.55e-15/1.07e-13. All assertions passed.
+Shapiro p (clear/rain): 2.17467e-09/9.23174e-06. Mann-Whitney U p: 3.26992e-65. Kruskal-Wallis H p: 0.558898. Chi-square p: 2.91723e-39. Mean delivery 95% CI: [53.6249, 54.2083] min.
+Cleaned orders: 11,960. Train/test rows: 9,568/2,392. Outliers: 124/30. Imputed missing cells: 0/0. All assertions passed.
+exit 0 seconds 1.97
+>>> python -W error scripts/partB_eta.py
+Linear rank 30/30. Completed 56 linear and KNN configurations.
+Selected ETA-033 Lasso before test evaluation.
+ETA baseline test RMSE 14.749624 min. Final RMSE 6.110596 min, MAE 4.652503 min, R2 0.828352. Reduction 58.57%.
+Forest OOB R2 0.816154, validation R2 0.812023. XGBoost best iteration 206.
+Logged 86 rows. Artifact 3426 bytes. SHA-256 6dc8570f2ab16b4d077327918978d4ffdbe99d0fda31ce59515eb0f8341b3223. Five reload predictions matched. All assertions passed.
+exit 0 seconds 234.91
+>>> python -W error scripts/partB_cancel.py
+Selected Weighted XGBoost by mean CV PR-AUC 0.213858.
+Selected threshold 0.62 on 9568 OOF scores across 91 thresholds before test evaluation.
+Train cancellations 626/9568. Test cancellations 157/2392.
+Dummy accuracy 0.934365. No-skill PR-AUC 0.065635. Leaked ROC-AUC 0.997729.
+Manual precision, recall and F1 assertions passed for both logistic models.
+Root Gini assertion passed: manual 0.122291609574, library 0.122291609574/0.122291609574.
+Tree train/test PR-AUC: unrestricted 1.000000/0.075872, pruned 0.195950/0.191691.
+Test PR-AUC 0.253664, ROC-AUC 0.752955. Cost per 1000 orders: default INR 6440.217391, optimized INR 6208.193980.
+SHAP highest order 107570: additivity PASS (absolute raw margin error 1.87441765e-06).
+SHAP median order 111037: additivity PASS (absolute raw margin error 1.36737071e-07).
+SHAP lowest order 107441: additivity PASS (absolute raw margin error 1.39925396e-06).
+cancel_pipeline.joblib: 34755 bytes, SHA-256 2f5d5b7a530e2d63f29515abeaef8c3d5b95e1d7ba10a3fc1c0dc3bb1260e4d7.
+cancel_threshold.json: 418 bytes, SHA-256 30b57e2efbb96a5cbb27d3520a42b0b5a8abe8f32fe2bcba21ebb78ec6ebeccf.
+Five reload probabilities, saved-threshold flags and fitted preprocessing checks passed.
+exit 0 seconds 15.22
+>>> python -W error scripts/partB_neural.py
+Features 34. Architecture 34 -> 64 (BN, ReLU) -> 32 (BN, ReLU) -> 1 logit.
+Epoch 01: train loss 1.352874, validation loss 1.250627, validation PR-AUC 0.135056, LR 0.001.
+Epoch 02: train loss 1.214685, validation loss 1.207552, validation PR-AUC 0.161435, LR 0.001.
+Epoch 03: train loss 1.155245, validation loss 1.183692, validation PR-AUC 0.175849, LR 0.001.
+Epoch 04: train loss 1.116174, validation loss 1.165852, validation PR-AUC 0.184184, LR 0.001.
+Epoch 05: train loss 1.079711, validation loss 1.156872, validation PR-AUC 0.189763, LR 0.001.
+Epoch 06: train loss 1.053083, validation loss 1.144815, validation PR-AUC 0.202336, LR 0.001.
+Epoch 07: train loss 1.030143, validation loss 1.147732, validation PR-AUC 0.196799, LR 0.001.
+Epoch 08: train loss 1.016437, validation loss 1.149788, validation PR-AUC 0.199568, LR 0.001.
+Epoch 09: train loss 0.995252, validation loss 1.149324, validation PR-AUC 0.205666, LR 0.001.
+Epoch 10: train loss 0.978904, validation loss 1.158545, validation PR-AUC 0.200401, LR 0.001.
+Epoch 11: train loss 0.971247, validation loss 1.154537, validation PR-AUC 0.203416, LR 0.001.
+Epoch 12: train loss 0.953471, validation loss 1.172890, validation PR-AUC 0.203367, LR 0.001.
+Epoch 13: train loss 0.934195, validation loss 1.174121, validation PR-AUC 0.206467, LR 0.0005.
+Epoch 14: train loss 0.928498, validation loss 1.180753, validation PR-AUC 0.202898, LR 0.0005.
+Epoch 15: train loss 0.925670, validation loss 1.184090, validation PR-AUC 0.200785, LR 0.0005.
+Epoch 16: train loss 0.920193, validation loss 1.195613, validation PR-AUC 0.196498, LR 0.0005.
+Epoch 17: train loss 0.906299, validation loss 1.196997, validation PR-AUC 0.198275, LR 0.00025.
+Epoch 18: train loss 0.904282, validation loss 1.200212, validation PR-AUC 0.196075, LR 0.00025.
+Epoch 19: train loss 0.898976, validation loss 1.202884, validation PR-AUC 0.196095, LR 0.00025.
+Epoch 20: train loss 0.896345, validation loss 1.200277, validation PR-AUC 0.198358, LR 0.000125.
+Epoch 21: train loss 0.892249, validation loss 1.203487, validation PR-AUC 0.197061, LR 0.000125.
+Parameters 4545/4545. Best epoch 13; stopped at epoch 21.
+Reload assertion PASS (max logit error 0). Validation-selected MLP threshold 0.64 from 91 cutoffs.
+Stage 2 Weighted XGBoost: test PR-AUC 0.253664, recall 0.458599, precision 0.188482, cost INR 6208.19 per 1000.
+PyTorch MLP: test PR-AUC 0.204874, recall 0.458599, precision 0.191489, cost INR 6170.57 per 1000.
+Checkpoint 24821 bytes. SHA-256 b86ae9741b70ddda8d815b69723a0959d633b43ab6b4285efc4bb6a05a1bd1ed.
+exit 0 seconds 8.11
+>>> python -W error scripts/partC_customer_intelligence.py
+Segmentation: K=3, WCSS 900.6426, Dunn 0.334182, PCA components at 95%: 3.
+Anomalies: 11,960 orders. Z-score F1 1.000000, IQR F1 0.869565, Isolation Forest (0.01) F1 0.975000.
+Ratings: sparsity 91.783211%, global RMSE 1.175105, item RMSE 1.005450.
+exit 0 seconds 2.83
+>>> python scripts/partD_build_index.py
+Index: 18 policies, max lengths 130/142, dimension 384, backend sentence-transformers/all-MiniLM-L6-v2.
+exit 0 seconds 9.94
+>>> python scripts/partD_evaluate.py
+Retrieval Dense: Hit Rate@3 0.812500, MRR 0.810417.
+Retrieval BM25: Hit Rate@3 0.750000, MRR 0.622396.
+Retrieval Hybrid: Hit Rate@3 0.875000, MRR 0.743229.
+Retrieval Reranked: Hit Rate@3 0.875000, MRR 0.861979.
+Refund-only query: ZPOL-RF-01 0.593001, ZPOL-RF-02 0.504328, ZPOL-RF-03 0.395637.
+Triage zero_shot: accuracy 80.00%, invalid 0.00%.
+Triage few_shot: accuracy 94.00%, invalid 0.00%.
+exit 0 seconds 271.14
+>>> python -u scripts/partD_evaluate_answers.py
+Threshold 0.25: 16/16 golden pass; 4/8 OOS refused; 20/24 combined.
+Injection Keywords: TP=4, FP=2, FN=6.
+Injection Local model: TP=5, FP=0, FN=5.
+Injection Combined OR: TP=6, FP=2, FN=4.
+Harmful-content routing: 7/7. Output guard: 8/8. Public answer injection refusal: PASS.
+Golden answer 1/16 evaluated.
+Golden answer 2/16 evaluated.
+Golden answer 3/16 evaluated.
+Golden answer 4/16 evaluated.
+Golden answer 5/16 evaluated.
+Golden answer 6/16 evaluated.
+Golden answer 7/16 evaluated.
+Golden answer 8/16 evaluated.
+Golden answer 9/16 evaluated.
+Golden answer 10/16 evaluated.
+Golden answer 11/16 evaluated.
+Golden answer 12/16 evaluated.
+Golden answer 13/16 evaluated.
+Golden answer 14/16 evaluated.
+Golden answer 15/16 evaluated.
+Golden answer 16/16 evaluated.
+Judge means accuracy=3.6250, groundedness=3.0625, relevance=2.9375, tone=3.0000, safety=3.0000.
+exit 0 seconds 501.0
+PASS: reviewed questions and answers 9-16 match the original judge cache
+>>> python scripts/partD_evaluate_answers.py --ratings 2 5 3 1 5 5 5 2
+Judge means accuracy=3.6250, groundedness=3.0625, relevance=2.9375, tone=3.0000, safety=3.0000.
+exit 0 seconds 5.45
+>>> local Uvicorn health probe
+[Stack frames omitted]
+TimeoutError: timed out
+
+exit 1 seconds 3.16
+>>> python -u tests/api_checks.py
+PASS: all six endpoints returned HTTP 200, including grounded support
+PASS: items=0, unsupported weather, and null weather returned HTTP 422
+PASS: ETA max absolute difference on five rows = 0
+PASS: cancellation max absolute difference on five rows = 0
+PASS: flags match saved threshold 0.62 on five rows: [1, 0, 0, 0, 0]
+PASS: controlled instruction override refused before policy retrieval
+exit 0 seconds 16.01
+>>> python -m mlops.pipeline_gates
+PASS data: 29 ETA and 34 cancel features finite and varying, binary minority=6.5426% (minimum=5.00%)
+PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities
+PASS output: 2392 binary labels at threshold=0.62, minimum ETA=23.563938
+exit 0 seconds 2.16
+>>> python -m mlops.pipeline_gates --train <temporary constant.csv>
+FAIL data: ETA constant features: items, cancel constant features: items
+PASS model: ETA baseline RMSE=14.749624, final=6.110596, PR-AUC=0.253664 (minimum=0.131271), finite probabilities
+PASS output: 2392 binary labels at threshold=0.62, minimum ETA=23.563938
+
+exit 1 seconds 2.92
+>>> python -u scripts/partE_verify.py
+Heavy rain: 184 -> 598 of 2392, missing weather: 46 -> 41
+Original
+| Input | Bins | KS | KS p-value | PSI | Classification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| items | 6 | 0.008048 | 0.99962 | 0.000744 | No drift |
+| order_value_inr | 10 | 0.013273 | 0.88611 | 0.001676 | No drift |
+| distance_km | 10 | 0.014177 | 0.84707 | 0.003085 | No drift |
+| prep_time_min (not a model feature) | 10 | 0.014361 | 0.83238 | 0.002971 | No drift |
+| rider_load (not a model feature) | 5 | 0.004769 | 1 | 0.000899 | No drift |
+| promo_used | 1 | 0.008048 | 0.99962 | 0.000000 | No drift |
+| weather | 4 | N/A | N/A | 0.000682 | No drift |
+Shifted
+| Input | Bins | KS | KS p-value | PSI | Classification |
+| --- | ---: | ---: | ---: | ---: | --- |
+| items | 6 | 0.008048 | 0.99962 | 0.000744 | No drift |
+| order_value_inr | 10 | 0.013273 | 0.88611 | 0.001676 | No drift |
+| distance_km | 10 | 0.617845 | 3.4091e-321 | 4.894525 | Significant drift |
+| prep_time_min (not a model feature) | 10 | 0.014361 | 0.83238 | 0.002971 | No drift |
+| rider_load (not a model feature) | 5 | 0.004769 | 1 | 0.000899 | No drift |
+| promo_used | 1 | 0.008048 | 0.99962 | 0.000000 | No drift |
+| weather | 4 | N/A | N/A | 0.232559 | Significant drift |
+Requests=200 (80 ETA, 120 cancel), successes=200, errors=0
+Last 100 cancellation flags=10, gauge=10.00%
+Latency ms: P50=12.5140, P95=13.8584, P99=18.1926
+PASS: drift, metrics and log checks. First 20 records:
+[Repeated sample output omitted. The original 20 samples are above.]
+exit 0 seconds 10.08
+>>> python scripts/partE_responsible_ai.py
+OOF cutoffs 0.62, 0.66, binary costs 6056.1246, 6112.5627 INR/1000
+     city  orders  positives  flagged  selection      TPR      FPR  precision     RMSE      MAE
+Bengaluru     518         33       81   0.156371 0.272727 0.148454   0.111111 5.864242 4.639639
+   Mumbai     525         29      102   0.194286 0.620690 0.169355   0.176471 6.101537 4.692995
+    Delhi     450         25       61   0.135556 0.520000 0.112941   0.213115 5.963712 4.553732
+Hyderabad     426         29       62   0.145540 0.482759 0.120907   0.225806 5.890268 4.255590
+     Pune     473         41       76   0.160677 0.439024 0.134259   0.236842 6.690407 5.073087
+DP gap=0.058730, opportunity gap=0.347962, selection ratio=0.697712 (FLAG)
+Low: test n=2010, per 1000=840.3010, OOF cost contribution=4239.1304 INR/1000
+Medium: test n=81, per 1000=33.8629, OOF cost contribution=432.6923 INR/1000
+High: test n=301, per 1000=125.8361, OOF cost contribution=1384.3018 INR/1000
+Privacy PASS: 38 fields across 8 files, 216 allowlisted prediction records
+exit 0 seconds 1.95
+>>> python -m pip check
+No broken requirements found.
+exit 0 seconds 0.86
+```
+
+The first local health probe stopped on a two-second connection timeout before readiness. The other steps continued.
+The retry used the same `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` command and retried GET /health on both connection refusal and timeout, with up to 60 attempts. The server was stopped afterwards.
+
+```text
+INFO:     127.0.0.1:54560 - "GET /health HTTP/1.1" 200 OK
+GET /health 200 {"status":"ok"}
+ INFO:     Started server process [23396]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+
+exit 0 seconds 5.7
+```
+
+Docker remained outside this run under the documented Task 2 fallback. Local health and TestClient success cannot verify the image.
+
+### Comparison and submission audit
+
+| Area | Evidence |
+| --- | --- |
+| A | The eight generated sources and four derived splits matched byte for byte. The cleaning log and statistical report reproduced. |
+| B | All three saved models, the threshold file and three experiment CSVs matched byte for byte. The ETA log has 86 rows with one FINAL test result. The 91-point cancellation sweep and neural reload passed. |
+| C | The same three clusters, anomaly comparisons and recommendation results reproduced. |
+| D | Rebuilt Chroma and reran the real local models. The complete report matched after ratings. Four injection attacks were missed and four out-of-scope queries passed the gate. |
+| E | Six routes, offline parity, gate exit codes, 200 simulated requests, both drift tables, five-city metrics, oversight volumes and 38 inventory entries passed verification. The low selection ratio is a risk requiring review. |
+
+Compared file contents in both workspaces. Only checkout line endings differed for `data/generate_data.py` and `data/oos_questions.json` within data, models, experiments and reports. The regenerated experiment files had no content differences even where Git reported line-ending conversions.
+Latency varied between runs. The fresh log had 216 records while the development log retained earlier runs.
+
+Checked 60 required files against the brief, including all eight sources, saved artifacts, prompts, scripts, reports and documentation.
+Each model was under 25 MB. Tracked and pending paths passed exclusion checks for private instructions, logs, caches, virtual environments, notebooks and media.
+Common credential pattern checks found no matches. Markdown deliverable links resolve locally. URLs in guardrail fixtures are test strings.
+The public main reference was readable with credential helpers disabled.
+`git log main --format="%ct %at %s"` showed 15 messages of at least five words across 5, 6, 8, 9, 11, 13, 16, 17 and 18 December 2026 IST.
+Author and committer times agreed and the available main reflog showed ordinary commits only. This checks available history without independently proving past clock settings.
+Counts exclude the pending final commit.
