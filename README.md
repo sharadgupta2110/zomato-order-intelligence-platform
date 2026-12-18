@@ -2,6 +2,17 @@
 
 This CPU capstone estimates delivery time, flags possible cancellations and answers support questions for a fictional delivery service. It also analyses customer segments, unusual baskets and restaurant recommendations.
 
+## Project Learning and Documentation
+
+Start with the [project guide](docs/learning/01_PROJECT_GUIDE.md) to follow one order from checkout to delivery, or open the [Windows user guide](docs/learning/05_USER_GUIDE.md#prediction-demo) for a prediction demo.
+
+| To explore | Open |
+| --- | --- |
+| Model choices, formulas and worked examples | [Technical handbook](docs/learning/02_TECHNICAL_HANDBOOK.md) |
+| Functions, inputs and outputs | [Code walkthrough](docs/learning/03_CODE_WALKTHROUGH.md) |
+| Data flows, training and serving | [Architecture diagrams](docs/learning/04_ARCHITECTURE.md) |
+| Practice questions, exercises and presentation notes | [Viva and interview guide](docs/learning/06_VIVA_AND_INTERVIEW.md) |
+
 ## Architecture and execution order
 
 1. Generate eight synthetic sources, clean orders and retain a fixed training/test split. Part A also exports imputed copies for the audit.
